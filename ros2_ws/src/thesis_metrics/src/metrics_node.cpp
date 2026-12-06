@@ -11,49 +11,82 @@
 
 namespace
 {
+  //maximum queue depth during runtime to prevent unnecessary memory expansion
   constexpr std::size_t kEventQueueDepth = 1000;
+  //duplicate window for storing ,if a duplicate id was accessed it gets automatically dropped 
   constexpr std::size_t kDeduplicationWindow = 10000;
+  //for validating ROS timestamp
   constexpr std::uint32_t kNanosecondsPerSecond = 1000000000U;
 
   std::string defaultRunId()
   {
+    //getting time now from the chrono clock
     const auto now = std::chrono::system_clock::to_time_t(std::chrono::system_clock::now());
+
+    //getting the time now and initializing a time object from local time
     std::tm local_time{};
+    //converting time to lcal time calender style
     localtime_r(&now, &local_time);
+
+    //outing the time inside a result ostream time
     std::ostringstream result;
     result << "run_" << std::put_time(&local_time, "%Y%m%d_%H%M%S");
+
     return result.str();
   }
 }
 
-MetricsNode::MetricsNode()
-: Node("metrics_node")
+MetricsNode::MetricsNode():Node("metrics_node")
 {
+  //argument for the node folder root "output root",if not used  default is used "experiments"
   output_root_ = declare_parameter<std::string>("output_root", "experiments");
+
   const auto run_id = declare_parameter<std::string>("run_id", defaultRunId());
+  //creating a unique pointer of an object from the csv writer class 
   csv_writer_ = std::make_unique<CsvWriter>(output_root_, run_id);
 
-  // Reliable delivery suits experiment records; both middleware history and the local queue are bounded.
+  // creating a quality of service object between pubs and subs ,,,we are defining the history keep policy so kEventQueueDepth is used
+  //making it reliable rather than best effeciency to make sure all messages are reachable to the buffer
   const auto qos = rclcpp::QoS(rclcpp::KeepLast(kEventQueueDepth)).reliable();
-  subscription_ = create_subscription<thesis_interfaces::msg::MetricEvent>(
-    "/metrics/events", qos,
-    std::bind(&MetricsNode::eventCallback, this, std::placeholders::_1));
+  
+  //creating a subscriber of type msg::metricevent ,using the message ,qos , and binding both the callbackfunction event and 1 parameter for this callback
+  subscription_ =create_subscription<thesis_interfaces::msg::MetricEvent>("/metrics/events", qos,std::bind(&MetricsNode::eventCallback, this, std::placeholders::_1));
+
+  //creating a thread as when we receive a message and write it in the csv we dont want to be stuck also inside this operation until it finish so we create a thread and leave it
   writer_thread_ = std::thread(&MetricsNode::writerThreadEntry, this);
-  RCLCPP_INFO(get_logger(), "Listening on /metrics/events; CSV root: %s", output_root_.c_str());
+
+  //logging the data of the  of creating the node on screen
+  RCLCPP_INFO
+  (
+    get_logger(),
+    "Listening on /metrics/events; CSV root: %s",
+    output_root_.c_str()
+  );
 }
 
+//destructor of the node class
 MetricsNode::~MetricsNode()
 {
+  //stopping the subscription
   subscription_.reset();
+
+  //creating mutex lock for multithreading using the queue //RAII resource acquisation IS initialization
   {
     std::lock_guard<std::mutex> lock(queue_mutex_);
+    //setting the stopping condition for the writer thread
     stopping_ = true;
   }
+  //notifying the writer thread to wake up and check that stopping condition is true so we can exit
   queue_condition_.notify_one();
-  if (writer_thread_.joinable()) {
+  //checking if the writer thread is running to join the process
+  if (writer_thread_.joinable())
+  {
     writer_thread_.join();
   }
-  RCLCPP_INFO(get_logger(),
+  //logging the data at the end of the node working 
+  RCLCPP_INFO
+  (
+    get_logger(),
     "Metrics run summary: invalid_events=%llu invalid_measurements=%llu duplicates=%llu "
     "queue_overflows=%llu rejected_stopping=%llu missing_event_ids=%llu mode_conflicts=%llu "
     "persistence_failures=%llu writer_exceptions=%llu abandoned_queued_events=%llu",
@@ -66,9 +99,11 @@ MetricsNode::~MetricsNode()
     static_cast<unsigned long long>(mode_conflicts_.load()),
     static_cast<unsigned long long>(persistence_failures_.load()),
     static_cast<unsigned long long>(writer_exceptions_.load()),
-    static_cast<unsigned long long>(abandoned_events_.load()));
+    static_cast<unsigned long long>(abandoned_events_.load())
+  );
 }
 
+//converting ros2 msg into c++ datastructure
 MetricsEventData MetricsNode::convert(const thesis_interfaces::msg::MetricEvent &message)
 {
   MetricsEventData event;
@@ -84,124 +119,227 @@ MetricsEventData MetricsNode::convert(const thesis_interfaces::msg::MetricEvent 
   event.metric_value = message.metric_value;
   event.unit = message.unit;
   event.description = message.description;
-  event.timestamp_ns = static_cast<std::int64_t>(message.timestamp.sec) * 1000000000LL +
-    static_cast<std::int64_t>(message.timestamp.nanosec);
+  event.timestamp_ns = static_cast<std::int64_t>((message.timestamp.sec) * 1000000000LL + static_cast<std::int64_t>(message.timestamp.nanosec));
   return event;
 }
 
+//decide whether an event should be sent through the request lifecycle calculator
 bool MetricsNode::isLifecycleEvent(const std::string &type)
 {
-  return type == "REQUEST_STARTED" || type == "PROCESSING_STARTED" ||
-    type == "PROCESSING_FINISHED" || type == "REQUEST_SUCCEEDED" ||
-    type == "REQUEST_FAILED" || type == "REQUEST_TIMEOUT";
+  return
+  (
+    type == "REQUEST_STARTED" || 
+    type == "PROCESSING_STARTED" ||
+    type == "PROCESSING_FINISHED" ||
+    type == "REQUEST_SUCCEEDED" ||
+    type == "REQUEST_FAILED" ||
+    type == "REQUEST_TIMEOUT"
+  );
 }
 
+//Terminal status means that a request has reached its final state.
 bool MetricsNode::isTerminalStatus(RequestStatus status)
 {
-  return status == RequestStatus::SUCCEEDED || status == RequestStatus::FAILED ||
-    status == RequestStatus::TIMED_OUT;
+  return  (
+            status == RequestStatus::SUCCEEDED ||
+            status == RequestStatus::FAILED ||
+            status == RequestStatus::TIMED_OUT
+          );
 }
-
+//checks whether an experiment ID follows an accepted naming format.
 bool MetricsNode::isValidExperimentId(const std::string &value)
 {
-  // Safe, portable identifier set: [A-Za-z0-9][A-Za-z0-9._-]{0,127}.
-  if (value.empty() || value.size() > 128) {
+  // Safe, portable identifier set: [A-Za-z0-9][A-Za-z0-9._-]{0,127}.]
+  //the string contains no characters.
+  //the string exceeds the permitted length.
+  if (value.empty() || value.size() > 128)
+  {
     return false;
   }
-  const auto is_alphanumeric = [](unsigned char ch) {
-      return (ch >= 'a' && ch <= 'z') || (ch >= 'A' && ch <= 'Z') ||
-             (ch >= '0' && ch <= '9');
-    };
-  if (!is_alphanumeric(static_cast<unsigned char>(value.front()))) {
+
+  const auto is_alphanumeric = [](unsigned char ch)
+  {
+      return (
+                (ch >= 'a' && ch <= 'z') || 
+                (ch >= 'A' && ch <= 'Z') ||
+                (ch >= '0' && ch <= '9')
+              );
+  };
+  //the accepted format requires the ID to start with a letter or number.
+  if (!is_alphanumeric(static_cast<unsigned char>(value.front())))
+  {
     return false;
   }
-  for (const unsigned char ch : value) {
-    if (!is_alphanumeric(ch) && ch != '.' && ch != '_' && ch != '-') {
+  //Validate every character
+  for(const unsigned char ch : value)
+  {
+    if (!is_alphanumeric(ch) && ch != '.' && ch != '_' && ch != '-') 
+    {
       return false;
     }
   }
   return true;
 }
 
+//generate a key that identifies an event for duplicate detection.
 std::string MetricsNode::deduplicationKey(const MetricsEventData &event)
 {
-  if (event.event_id.empty()) {
+  if (event.event_id.empty())
+  {
     return {};
   }
   // IDs are scoped to publisher and experiment; length prefixes prevent ambiguous joins.
-  return std::to_string(event.experiment_id.size()) + ":" + event.experiment_id +
-         std::to_string(event.source_node.size()) + ":" + event.source_node + event.event_id;
+  return (
+            std::to_string(event.experiment_id.size()) + ":" + event.experiment_id +
+            std::to_string(event.source_node.size()) + ":" + event.source_node + event.event_id
+          );
 }
 
+//receive incoming ROS2 messages, perform basic validation, convert them into  internal data structure, and send them to the queue.
 void MetricsNode::eventCallback(thesis_interfaces::msg::MetricEvent::ConstSharedPtr message)
 {
-  if (!message) {
+  //if message  is empty we add invalid events and throw a warning then return
+  if(!message)
+  {
     invalid_events_.fetch_add(1);
-    RCLCPP_WARN(get_logger(), "Ignoring null MetricEvent message");
+    RCLCPP_WARN
+    (
+      get_logger(),
+      "Ignoring null MetricEvent message"
+    );
     return;
   }
-  if (!isValidExperimentId(message->experiment_id)) {
+  //checking if it's a valid experiment
+  if(!isValidExperimentId(message->experiment_id))
+  {
+    //If the experiment ID is invalid, we reject the entire event.
     invalid_events_.fetch_add(1);
-    RCLCPP_WARN(get_logger(), "Rejecting MetricEvent with missing or unsafe experiment_id");
+    RCLCPP_WARN
+    (
+      get_logger(),
+      "Rejecting MetricEvent with missing or unsafe experiment_id"
+    );
     return;
   }
-  if (message->timestamp.nanosec >= kNanosecondsPerSecond) {
+  //If the timestamp is invalid, the event is rejected.
+  if(message->timestamp.nanosec >= kNanosecondsPerSecond)
+  {
     invalid_events_.fetch_add(1);
-    RCLCPP_WARN(get_logger(), "Ignoring MetricEvent with nanosec outside [0, 1e9)");
+    RCLCPP_WARN
+    (
+      get_logger(),
+      "Ignoring MetricEvent with nanosec outside [0, 1e9)"
+    );
     return;
   }
-  if (message->event_type.empty()) {
+  //An event without an event type is not useful for our processing.
+  if(message->event_type.empty())
+  {
     invalid_events_.fetch_add(1);
-    RCLCPP_WARN(get_logger(), "Rejecting MetricEvent with empty event_type");
+    RCLCPP_WARN
+    (
+      get_logger(),
+      "Rejecting MetricEvent with empty event_type"
+    );
     return;
   }
-
+  //Identify lifecycle events
   const bool lifecycle_event = isLifecycleEvent(message->event_type);
-  if (lifecycle_event && message->request_id.empty()) {
+  //checking if the event lifecycle and the message id is empty we add another invalid event
+  if(lifecycle_event && message->request_id.empty())
+  {
     invalid_events_.fetch_add(1);
-    RCLCPP_WARN(get_logger(), "Lifecycle event has no request_id; preserving raw event only");
+    RCLCPP_WARN
+    (
+      get_logger(),
+      "Lifecycle event has no request_id; preserving raw event only"
+    );
   }
-  if (!lifecycle_event && !message->metric_name.empty() && !std::isfinite(message->metric_value)) {
+  //checks whether the numerical value is finite.
+  if(!lifecycle_event && !message->metric_name.empty() && !std::isfinite(message->metric_value))
+  {
     invalid_events_.fetch_add(1);
     invalid_measurements_.fetch_add(1);
-    RCLCPP_WARN(get_logger(), "Non-finite measurement '%s' preserved in raw event log",
-      message->metric_name.c_str());
+    RCLCPP_WARN
+    (
+      get_logger(),
+      "Non-finite measurement '%s' preserved in raw event log",
+      message->metric_name.c_str()
+    );
   }
-  if (message->event_id.empty()) {
+
+
+  if(message->event_id.empty())
+  {
     missing_event_ids_.fetch_add(1);
-    RCLCPP_WARN(get_logger(), "MetricEvent has no event_id and cannot be deduplicated");
+    RCLCPP_WARN
+    (
+      get_logger(),
+      "MetricEvent has no event_id and cannot be deduplicated"
+    );
   }
-
+  //adding the message to the queue with dereferencing the message and converting it at the same time to the MetricsEventData types
   const auto result = enqueue(convert(*message));
-  if (result == EnqueueResult::DUPLICATE) {
+  
+  //handling the result if it's a duplicate we increment the duplicate counter
+  if(result == EnqueueResult::DUPLICATE)
+  {
     duplicates_.fetch_add(1);
-    RCLCPP_WARN(get_logger(), "Ignoring duplicate MetricEvent from the same source");
-  } else if (result == EnqueueResult::QUEUE_FULL) {
-    queue_overflows_.fetch_add(1);
-    RCLCPP_ERROR(get_logger(), "Metrics queue full; event was rejected before calculation");
-  } else if (result == EnqueueResult::STOPPING) {
-    rejected_stopping_.fetch_add(1);
-    RCLCPP_WARN(get_logger(), "Metrics node is stopping; event was rejected");
+    RCLCPP_WARN
+    (
+      get_logger(),
+      "Ignoring duplicate MetricEvent from the same source"
+    );
   }
+  //handling the result if the queue is full we increment the overflow counter
+  else if(result == EnqueueResult::QUEUE_FULL)
+  {
+    queue_overflows_.fetch_add(1);
+    RCLCPP_ERROR
+    (
+      get_logger(),
+      "Metrics queue full; event was rejected before calculation"
+    );
+  }
+  //handling the result if it's stopping we increment the stopping counter
+  else if(result == EnqueueResult::STOPPING)
+  {
+    rejected_stopping_.fetch_add(1);
+    RCLCPP_WARN
+    (
+      get_logger(),
+      "Metrics node is stopping; event was rejected"
+    );
+  }
+  //for the ACCEPTED it goes automatically to be in the queue
 }
-
+//function responsible for managing the local queue.
 MetricsNode::EnqueueResult MetricsNode::enqueue(MetricsEventData event)
 {
+  //creating a lock mutex
   std::lock_guard<std::mutex> lock(queue_mutex_);
-  if (stopping_) {
+  //if the status is stopping we update the EnqueueResult to stopping for the thread either accepting an event or writing it on the csv
+  if (stopping_)
+  {
     return EnqueueResult::STOPPING;
   }
+
   const auto key = deduplicationKey(event);
-  if (!key.empty() && recent_event_keys_.find(key) != recent_event_keys_.end()) {
+  //
+  if(!key.empty() && recent_event_keys_.find(key) != recent_event_keys_.end())
+  {
     return EnqueueResult::DUPLICATE;
   }
-  if (queue_.size() >= kEventQueueDepth) {
+  if(queue_.size() >= kEventQueueDepth)
+  {
     return EnqueueResult::QUEUE_FULL;
   }
 
   queue_.push_back(std::move(event));
-  if (!key.empty()) {
-    if (deduplication_order_.size() >= kDeduplicationWindow) {
+  if (!key.empty())
+  {
+    if(deduplication_order_.size() >= kDeduplicationWindow) 
+    {
       recent_event_keys_.erase(deduplication_order_.front());
       deduplication_order_.pop_front();
     }
@@ -209,6 +347,7 @@ MetricsNode::EnqueueResult MetricsNode::enqueue(MetricsEventData event)
     recent_event_keys_.insert(key);
   }
   queue_condition_.notify_one();
+  
   return EnqueueResult::ACCEPTED;
 }
 
@@ -297,9 +436,7 @@ void MetricsNode::writerLoop()
   }
 }
 
-void MetricsNode::processAndWriteEvent(
-  const MetricsEventData &event,
-  std::set<std::pair<std::string, std::string>> &active_requests)
+void MetricsNode::processAndWriteEvent(const MetricsEventData &event, std::set<std::pair<std::string, std::string>> &active_requests)
 {
   bool transition_accepted = false;
   RequestMetrics metrics;

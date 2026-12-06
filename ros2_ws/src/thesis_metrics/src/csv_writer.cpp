@@ -324,6 +324,7 @@ const char *CsvWriter::statusName(RequestStatus status)
     case RequestStatus::SUCCEEDED: return "SUCCEEDED";
     case RequestStatus::FAILED: return "FAILED";
     case RequestStatus::TIMED_OUT: return "TIMED_OUT";
+    case RequestStatus::INVALID: return "INVALID";
   }
   return "UNKNOWN";
 }

@@ -1,3 +1,4 @@
+
 #ifndef THESIS_METRICS__METRICS_NODE_HPP_
 #define THESIS_METRICS__METRICS_NODE_HPP_
 
@@ -33,12 +34,13 @@ private:
     STOPPING
   };
   void eventCallback(thesis_interfaces::msg::MetricEvent::ConstSharedPtr message);
+
   void writerThreadEntry() noexcept;
-  void writerLoop();
+
+  void writerLoop(); 
+  
   EnqueueResult enqueue(MetricsEventData event);
-  void processAndWriteEvent(
-    const MetricsEventData &event,
-    std::set<std::pair<std::string, std::string>> &active_requests);
+  void processAndWriteEvent(const MetricsEventData &event,std::set<std::pair<std::string, std::string>> &active_requests);
   static MetricsEventData convert(const thesis_interfaces::msg::MetricEvent &message);
   static bool isLifecycleEvent(const std::string &event_type);
   static bool isTerminalStatus(RequestStatus status);
