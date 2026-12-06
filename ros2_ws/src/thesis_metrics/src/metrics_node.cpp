@@ -11,19 +11,19 @@
 
 namespace
 {
-constexpr std::size_t kEventQueueDepth = 1000;
-constexpr std::size_t kDeduplicationWindow = 10000;
-constexpr std::uint32_t kNanosecondsPerSecond = 1000000000U;
+  constexpr std::size_t kEventQueueDepth = 1000;
+  constexpr std::size_t kDeduplicationWindow = 10000;
+  constexpr std::uint32_t kNanosecondsPerSecond = 1000000000U;
 
-std::string defaultRunId()
-{
-  const auto now = std::chrono::system_clock::to_time_t(std::chrono::system_clock::now());
-  std::tm local_time{};
-  localtime_r(&now, &local_time);
-  std::ostringstream result;
-  result << "run_" << std::put_time(&local_time, "%Y%m%d_%H%M%S");
-  return result.str();
-}
+  std::string defaultRunId()
+  {
+    const auto now = std::chrono::system_clock::to_time_t(std::chrono::system_clock::now());
+    std::tm local_time{};
+    localtime_r(&now, &local_time);
+    std::ostringstream result;
+    result << "run_" << std::put_time(&local_time, "%Y%m%d_%H%M%S");
+    return result.str();
+  }
 }
 
 MetricsNode::MetricsNode()

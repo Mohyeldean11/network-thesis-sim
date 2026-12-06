@@ -4,7 +4,7 @@
 #include "metrics_calc_algo.hpp"
 #include "rclcpp/rclcpp.hpp"
 #include "thesis_interfaces/msg/metric_event.hpp"
-#include "thesis_metrics/csv_writer.hpp"
+#include "csv_writer.hpp"
 
 #include <atomic>
 #include <condition_variable>

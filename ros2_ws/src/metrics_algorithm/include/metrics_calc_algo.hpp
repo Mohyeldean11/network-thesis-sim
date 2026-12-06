@@ -15,7 +15,8 @@ enum class RequestStatus
     AWAITING_RESULT,   // Processing finished; awaiting the request result.
     SUCCEEDED,         // Request completed successfully.
     FAILED,            // Request failed.
-    TIMED_OUT          // Request exceeded its deadline.
+    TIMED_OUT,          // Request exceeded its deadline.
+    INVALID             //iNVALID REQUEST
 };
 
 enum class DurationValidity
@@ -27,14 +28,16 @@ enum class DurationValidity
 
 
 // ROS-independent representation of an incoming measurement event.
+// The ROS 2 message callback should convert its message into this structure.
 struct MetricsEventData
 {
-    // Event identification.
+    // Event identification and correlation.
     std::string event_id;
     std::string experiment_id;
     std::string request_id;
     std::uint64_t sequence_number{0};
-    // Event origin.
+
+    // Event origin and type.
     std::string source_node;
     std::string event_type;
 
@@ -42,21 +45,19 @@ struct MetricsEventData
     std::string execution_mode;
     std::string image_id;
 
-    // Measurement information.
+    // Generic measurement payload (not consumed by the request lifecycle calculator yet however it can be handled by separate metric-specific logic).
     std::string metric_name;
     double metric_value{0.0};
     std::string unit;
 
-    // Descriptive data.
+    // Optional human-readable context.
     std::string description;
 
-    // Event timestamp.
+    // Timestamp in nanoseconds. All timestamps used for a duration must belong to a compatible clock domain.
     std::int64_t timestamp_ns{0};
 };
 
-// Consolidated measurements for one request. Timestamp presence is explicit so
-// simulation time zero remains valid and optional durations distinguish missing
-// or invalid-order timestamps from a legitimate zero duration.
+// Consolidated lifecycle data and derived durations for one request.
 struct RequestMetrics
 {
     std::string request_id;
@@ -67,6 +68,8 @@ struct RequestMetrics
     std::int64_t processing_start_ns{0};
     std::int64_t processing_finish_ns{0};
     std::int64_t request_finish_ns{0};
+
+    // Explicit presence flags preserve timestamp zero as a valid value.
     bool has_request_start{false};
     bool has_processing_start{false};
     bool has_processing_finish{false};
@@ -74,6 +77,7 @@ struct RequestMetrics
 
     std::optional<double> processing_time_ms;
     std::optional<double> end_to_end_time_ms;
+
     DurationValidity processing_duration_validity{DurationValidity::UNAVAILABLE};
     DurationValidity end_to_end_duration_validity{DurationValidity::UNAVAILABLE};
 
@@ -86,9 +90,9 @@ class MetricsCalculator
 private:
     // Average O(1) lookup by (experiment ID, request ID).
     std::unordered_map<std::string, RequestMetrics> request_data_;
-    static std::string makeRequestKey(
-        const std::string &experiment_id,
-        const std::string &request_id);
+
+    //creating a request key with experiment id and request id
+    static std::string makeRequestKey(const std::string &experiment_id,const std::string &request_id);
 
 public:
     MetricsCalculator() = default;
@@ -96,10 +100,14 @@ public:
 
     // Returns true only when a recognized lifecycle transition was accepted.
     bool processEvent(const MetricsEventData &event);
+    //checking the validity of the transition status
     bool isValidTransition(RequestStatus current ,RequestStatus next)const;
-    RequestMetrics calculateRequestMetrics(
-        const std::string &experiment_id,
-        const std::string &request_id)const;
+
+    // Returns a snapshot with durations calculated from available timestamps.
+    RequestMetrics calculateRequestMetrics(const std::string &experiment_id,const std::string &request_id)const;
+    
+    //processing the next request status
+    static RequestStatus ProcessRequestStatus(const std::string input_EventType);
 };
 
 #endif
