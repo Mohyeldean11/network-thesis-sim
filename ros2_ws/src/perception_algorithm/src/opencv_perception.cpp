@@ -37,14 +37,19 @@ Perception_Result OpenCV_Perception::Process_Image(const cv::Mat &input_image)
     cv::Mat blurred_image;
     cv::GaussianBlur(gray_image,blurred_image,cv::Size(5,5),0);
 
-    //APPLYING CANNY ALGORITHM ON THE REFINED GAUSSIAN PICTURE
+    //APPLYING CANNY ALGORITHM ON THE REFINED GAUSSIAN PICTURE and checking validity of picture afterwards
     cv::Mat edge_image;
+
     //150 THRESHOLD IS WHERE ANYTHING ABOVE IT IS DEFINETLY INCLUDED AS AN EDGE.
     //50 THRESHOLD IS WHERE ANYTHING BELOW IT IS DEFINETLY NOT INCLUDED.
     //ANYTHING IN BETWEEN MIGHT BE CONNECTED OR NOT SO WE KEEP IT FOR FURTHER ANALYSIS
     //THIS CALLED HYSTERESIS THRESHOLD
     cv::Canny(blurred_image,edge_image,50,150);
     
+    if(edge_image.empty())
+    {
+        throw std::runtime_error("Edge detection produced an empty image");
+    }
     //NOW GETTING THE NON ZERO PIXELS IN THE IMAGE
     perception_result.feature_count = cv::countNonZero(edge_image);
 

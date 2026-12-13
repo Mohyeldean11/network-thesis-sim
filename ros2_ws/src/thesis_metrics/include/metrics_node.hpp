@@ -1,4 +1,3 @@
-
 #ifndef THESIS_METRICS__METRICS_NODE_HPP_
 #define THESIS_METRICS__METRICS_NODE_HPP_
 
@@ -37,15 +36,17 @@ private:
 
   void writerThreadEntry() noexcept;
 
-  void writerLoop(); 
-  
+  void writerLoop();
+
   EnqueueResult enqueue(MetricsEventData event);
-  void processAndWriteEvent(const MetricsEventData &event,std::set<std::pair<std::string, std::string>> &active_requests);
-  static MetricsEventData convert(const thesis_interfaces::msg::MetricEvent &message);
-  static bool isLifecycleEvent(const std::string &event_type);
+  void processAndWriteEvent(
+    const MetricsEventData & event,
+    std::set<std::pair<std::string, std::string>> & active_requests);
+  static MetricsEventData convert(const thesis_interfaces::msg::MetricEvent & message);
+  static bool isLifecycleEvent(const std::string & event_type);
   static bool isTerminalStatus(RequestStatus status);
-  static std::string deduplicationKey(const MetricsEventData &event);
-  static bool isValidExperimentId(const std::string &experiment_id);
+  static std::string deduplicationKey(const MetricsEventData & event);
+  static bool isValidExperimentId(const std::string & experiment_id);
   std::string output_root_;
   std::unique_ptr<CsvWriter> csv_writer_;
   rclcpp::Subscription<thesis_interfaces::msg::MetricEvent>::SharedPtr subscription_;

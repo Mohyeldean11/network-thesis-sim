@@ -13,7 +13,7 @@
 #include <opencv_perception.hpp> //CONTAINS ALGORITHM FOR PERCEPTION
 #include <thesis_interfaces/action/run_perception.hpp> //HAS THE CUSTOM ACTION INTERFACE
 
-
+#include <chrono>
 
 
 
@@ -39,7 +39,7 @@ namespace thesis_perception_local
         bool processing_active{false};
         
        //ACTION CALLBACKS
-        rclcpp_action::GoalResponse handle_goal(const rclcpp_action::GoalUUID &uuid, std::shared_ptr<const RunPerception::Goal> goal); //handle goal callback function
+        rclcpp_action::GoalResponse handle_goal(const rclcpp_action::GoalUUID &/*uuid*/, std::shared_ptr<const RunPerception::Goal> goal); //handle goal callback function
         
         rclcpp_action::CancelResponse handle_cancel(const std::shared_ptr<GoalHandleRunPerception> goal_handle); //call back from handle_cancel
         

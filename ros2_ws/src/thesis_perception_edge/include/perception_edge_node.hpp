@@ -27,7 +27,7 @@ namespace thesis_perception_edge
         void handle_accepted(const std::shared_ptr<GoalHandleRunPerception> goal_handle);
         void execute_goal(const std::shared_ptr<GoalHandleRunPerception> goal_handle);
 
-        rclcpp_action::GoalResponse handle_goal(const rclcpp_action::GoalUUID &uuid , std::shared_ptr<const RunPerception::Goal> goal );
+        rclcpp_action::GoalResponse handle_goal(const rclcpp_action::GoalUUID &/*uuid*/ , std::shared_ptr<const RunPerception::Goal> goal );
         rclcpp_action::CancelResponse handle_cancel(const std::shared_ptr<GoalHandleRunPerception> goal_handle);
     
     public:

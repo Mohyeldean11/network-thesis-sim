@@ -1,49 +1,71 @@
 #ifndef PLACEMENT_NODE_HPP_
 #define PLACEMENT_NODE_HPP_
-/** ROS 2 Libs **/
-#include <rclcpp/rclcpp.hpp>           //FOR THE ROS NODE
-#include <sensor_msgs/msg/image.hpp>    //FOR THE SUBSCRIBER TO RECEIVE THE IMAGE MESSAGE
-#include <std_msgs/msg/string.hpp>     //FOR THE PUBLISHER TO SEND THE DECISION (EDGE COMPUTING/ LOCAL COMPUTING)
-#include <rclcpp_action/rclcpp_action.hpp>
-#include <thesis_interfaces/action/run_perception.hpp>
-#include <cstdint>
 
-/**DEIGNED  ALGORITHM **/
+#include <rclcpp/rclcpp.hpp>
+#include <rclcpp_action/rclcpp_action.hpp>
+#include <sensor_msgs/msg/image.hpp>
+#include <thesis_interfaces/action/run_perception.hpp>
+#include <thesis_interfaces/msg/metric_event.hpp>
+
+#include <chrono>
+#include <cstdint>
+#include <memory>
+#include <string>
+
 #include <placement_algorithm.hpp>
 
-/** TIME MONITOR LIB **/
-#include <chrono>
-
-namespace thesis_placement 
+namespace thesis_placement
 {
     class PlacementNode : public rclcpp::Node
     {
     public:
         using RunPerception = thesis_interfaces::action::RunPerception;
         using GoalHandleRunPerception = rclcpp_action::ClientGoalHandle<RunPerception>;
+
+        PlacementNode();
+        ~PlacementNode() override = default;
+
     private:
-        /* data */
-        bool processing_goal{false}; 
-        bool perception_choice{false}; //false for local perception
+        // Current implementation permits one perception request at a time.
+        bool processing_goal{false};
+        bool perception_choice{false}; // Existing alternating baseline: false -> EDGE, true -> LOCAL.
 
         std::uint64_t task_id_counter{0};
+        std::uint64_t event_sequence_number_{0};
+
         std::chrono::steady_clock::time_point task_start_time;
-        std::chrono::steady_clock::time_point task_end_time;
-        
-        //TOPIC RECEIVED
+
+        std::string experiment_id_;
+        std::string active_request_id_;
+        std::string active_image_id_;
+        std::string active_execution_mode_;
+
         rclcpp::Subscription<sensor_msgs::msg::Image>::SharedPtr image_subscription;
 
         rclcpp_action::Client<RunPerception>::SharedPtr Edge_perception_action_client;
         rclcpp_action::Client<RunPerception>::SharedPtr Local_perception_action_client;
-        //CALLBACKS
+
+        rclcpp::Publisher<thesis_interfaces::msg::MetricEvent>::SharedPtr metric_publisher_;
+
         void image_callback(sensor_msgs::msg::Image::ConstSharedPtr image_msg);
         void goal_response_callback(GoalHandleRunPerception::SharedPtr goal_handle);
-        void result_callback(const GoalHandleRunPerception::WrappedResult &result);
-        public:
-        PlacementNode ();
-        ~PlacementNode ()=default;
-    };
-    
-};
+        void result_callback(const GoalHandleRunPerception::WrappedResult & result);
 
-#endif
+        void publishMetricEvent
+        (
+            const std::string & event_type,
+            const std::string & request_id,
+            const std::string & execution_mode,
+            const std::string & image_id,
+            const std::string & metric_name = "",
+            double metric_value = 0.0,
+            const std::string & unit = "",
+            const std::string & description = ""
+        );
+
+        void failActiveRequest(const std::string & reason);
+        void clearActiveRequest();
+    };
+}  // namespace thesis_placement
+
+#endif  // PLACEMENT_NODE_HPP_

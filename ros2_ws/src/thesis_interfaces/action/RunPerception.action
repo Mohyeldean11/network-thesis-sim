@@ -1,15 +1,30 @@
-#GOAL
+
+# GOAL
 uint64 task_id
 sensor_msgs/Image image
-string target_execution 
+string target_execution
 ---
-#RESULT
+# RESULT
 uint64 task_id
 bool success
 string message
+
+# Algorithm execution ,OpenCV algorithm duration
 float64 processing_time_ms
+
+# Image conversion ROS image to OpenCV conversion
+float64 image_conversion_time_ms
+
+# Complete execution inside perception node ,Time from beginning of execute_goal() until its result is ready
+float64 total_execution_time_ms
+
+# Perception output
+uint32 image_width
+uint32 image_height
+uint32 feature_count #Number of detected edge pixels
+float64 edge_density
 ---
-#FEEDBACK
+# FEEDBACK
 uint64 task_id
 string status
 float64 progress

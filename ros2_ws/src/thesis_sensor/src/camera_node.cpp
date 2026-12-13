@@ -17,7 +17,7 @@ public:
                 "/camera/image_raw", 10);
 
         timer_ = this->create_wall_timer(
-            100ms,
+            1000ms,
             std::bind(&CameraNode::publish_image, this));
 
         RCLCPP_INFO(this->get_logger(), "Simulated camera started");

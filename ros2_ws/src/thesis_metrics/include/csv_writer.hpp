@@ -15,10 +15,10 @@ public:
   ~CsvWriter();
 
   CsvWriter(const CsvWriter &) = delete;
-  CsvWriter &operator=(const CsvWriter &) = delete;
+  CsvWriter & operator=(const CsvWriter &) = delete;
 
-  bool writeRawEvent(const MetricsEventData &event);
-  bool writeRequestMetrics(const RequestMetrics &metrics);
+  bool writeRawEvent(const MetricsEventData & event);
+  bool writeRequestMetrics(const RequestMetrics & metrics);
   bool close();
 
 private:
@@ -29,12 +29,12 @@ private:
     std::ofstream request_metrics;
   };
 
-  RunFiles &filesFor(const std::string &experiment_id);
-  static std::string csvEscape(const std::string &value);
-  static std::string safePathComponent(const std::string &value);
-  static std::string experimentDirectoryName(const std::string &experiment_id);
-  static const char *statusName(RequestStatus status);
-  static bool writeFailed(const std::string &message);
+  RunFiles & filesFor(const std::string & experiment_id);
+  static std::string csvEscape(const std::string & value);
+  static std::string safePathComponent(const std::string & value);
+  static std::string experimentDirectoryName(const std::string & experiment_id);
+  static const char * statusName(RequestStatus status);
+  static bool writeFailed(const std::string & message);
 
   std::string output_root_;
   std::string run_id_;
