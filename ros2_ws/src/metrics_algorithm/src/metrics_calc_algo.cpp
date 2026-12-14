@@ -9,7 +9,7 @@ std::string MetricsCalculator::makeRequestKey(const std::string &experiment_id,c
 
 RequestStatus MetricsCalculator::ProcessRequestStatus(const std::string input_EventType)
 {
-  RequestStatus next_status;
+  // RequestStatus next_status;
 
   if (input_EventType == "REQUEST_STARTED") 
   {
@@ -37,6 +37,69 @@ RequestStatus MetricsCalculator::ProcessRequestStatus(const std::string input_Ev
   } 
 
   return RequestStatus::INVALID;
+}
+
+bool MetricsCalculator::processMeasurement(const MetricsEventData &event)
+{
+  //1.validate the event type
+  if(event.event_type != "PERCEPTION_RESULT_RECEIVED")
+  {
+    return false;
+  }
+  //2. validating the request correlation identifiers
+  if(event.experiment_id.empty() || event.request_id.empty())
+  {
+    return false;
+  }
+  //3.validate the measured value
+  if(!std::isfinite(event.metric_value) || event.metric_value < 0.0)
+  {
+    return false;
+  }
+  //4. finding the request that this measurement value belongs to
+  const auto key = makeRequestKey(event.experiment_id,event.request_id);
+  const auto it = request_data_.find(key);
+  if(it == request_data_.end())
+  {
+    return false;
+  }
+  //5.associate the measurement with the correct field
+  //all major measurements must be reported in ms
+  if(event.unit != "ms")
+  {
+    return false;
+  }
+  RequestMetrics &request = it->second;
+  if(event.metric_name == "action_reported_processing_time_ms")
+  {
+    if(request.action_reported_processing_time_ms.has_value())
+    {
+      //duplicate meas. so returning
+      return false ;
+    }
+    request.action_reported_processing_time_ms = event.metric_value;
+  }
+  else if(event.metric_name == "image_conversion_time_ms")
+  {
+    if(request.image_conversion_time_ms.has_value())
+    {
+      return false;
+    }
+    request.image_conversion_time_ms = event.metric_value;
+  }
+  else if(event.metric_name == "perception_total_execution_time_ms")
+  {
+    if(request.perception_total_execution_time_ms.has_value())
+    {
+      return false;
+    }
+    request.perception_total_execution_time_ms = event.metric_value;
+  }
+  else
+  {
+    return false;
+  }
+  return true;
 }
 
 bool MetricsCalculator::processEvent(const MetricsEventData &event)
@@ -164,18 +227,18 @@ RequestMetrics MetricsCalculator::calculateRequestMetrics(const std::string& exp
     if (result.processing_finish_ns >= result.processing_start_ns)
     {
       const std::int64_t duration_ns = result.processing_finish_ns - result.processing_start_ns;
-      result.processing_time_ms = static_cast<double>(duration_ns) / 1'000'000.0;
+      result.lifecycle_processing_time_ms = static_cast<double>(duration_ns) / 1'000'000.0;
       result.processing_duration_validity = DurationValidity::VALID;
     }
     else
     {
-      result.processing_time_ms.reset();
+      result.lifecycle_processing_time_ms.reset();
       result.processing_duration_validity = DurationValidity::INVALID_ORDER;
     }
   }
   else
   {
-    result.processing_time_ms.reset();
+    result.lifecycle_processing_time_ms.reset();
     result.processing_duration_validity = DurationValidity::UNAVAILABLE;
   }
   // End-to-end duration uses request start and terminal-event timestamps.

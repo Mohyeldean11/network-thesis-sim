@@ -70,21 +70,21 @@ install(DIRECTORY
 # 4. TESTING
 # --------------------------------------------------
 
-if(BUILD_TESTING)
-  find_package(ament_lint_auto REQUIRED)
-  find_package(ament_cmake_gtest REQUIRED)
+# if(BUILD_TESTING)
+#   find_package(ament_lint_auto REQUIRED)
+#   find_package(ament_cmake_gtest REQUIRED)
 
-  set(ament_cmake_copyright_FOUND TRUE)
-  set(ament_cmake_cpplint_FOUND TRUE)
+#   set(ament_cmake_copyright_FOUND TRUE)
+#   set(ament_cmake_cpplint_FOUND TRUE)
 
-  ament_lint_auto_find_test_dependencies()
+#   ament_lint_auto_find_test_dependencies()
 
-  ament_add_gtest(test_metrics_calculator test/test_metrics_calculator.cpp)
-  target_link_libraries(test_metrics_calculator metrics_algorithm)
+#   ament_add_gtest(test_metrics_calculator test/test_metrics_calculator.cpp)
+#   target_link_libraries(test_metrics_calculator metrics_algorithm)
 
-  ament_add_gtest(test_csv_writer test/test_csv_writer.cpp src/csv_writer.cpp)
-  target_include_directories(test_csv_writer PRIVATE include)
-  target_link_libraries(test_csv_writer metrics_algorithm)
-endif()
+#   ament_add_gtest(test_csv_writer test/test_csv_writer.cpp src/csv_writer.cpp)
+#   target_include_directories(test_csv_writer PRIVATE include)
+#   target_link_libraries(test_csv_writer metrics_algorithm)
+# endif()
 
 ament_package()

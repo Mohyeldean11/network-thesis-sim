@@ -15,8 +15,10 @@ constexpr char kRawHeader[] =
   "timestamp_ns,event_id,experiment_id,run_id,request_id,sequence_number,source_node,event_type,"
   "execution_mode,image_id,metric_name,metric_value,unit,description\n";
 constexpr char kRequestHeader[] =
-  "request_id,experiment_id,run_id,execution_mode,request_start_ns,processing_start_ns,"
-  "processing_finish_ns,request_finish_ns,processing_time_ms,end_to_end_time_ms,status\n";
+  "request_id,experiment_id,run_id,execution_mode,"
+  "request_start_ns,request_finish_ns,"
+  "action_reported_processing_time_ms,image_conversion_time_ms,"
+  "perception_total_execution_time_ms,end_to_end_time_ms,status\n";
 
 void writeYamlString(std::ostream & output, const std::string & value)
 {
@@ -71,47 +73,77 @@ bool CsvWriter::writeRawEvent(const MetricsEventData & event)
     return writeFailed(error.what());
   }
 }
-
 bool CsvWriter::writeRequestMetrics(const RequestMetrics & metrics)
 {
   if (closed_) {
     return writeFailed("Cannot write request metrics after CsvWriter::close()");
   }
+
   try {
     auto & files = filesFor(metrics.experiment_id);
-    files.request_metrics << csvEscape(metrics.request_id) << ',' <<
-      csvEscape(metrics.experiment_id) << ',' << csvEscape(files.run_id) << ',' <<
-      csvEscape(metrics.execution_mode) << ',';
+
+    files.request_metrics
+      << csvEscape(metrics.request_id) << ','
+      << csvEscape(metrics.experiment_id) << ','
+      << csvEscape(files.run_id) << ','
+      << csvEscape(metrics.execution_mode) << ',';
+
+    // Request lifecycle timestamps.
     if (metrics.has_request_start) {
       files.request_metrics << metrics.request_start_ns;
     }
     files.request_metrics << ',';
-    if (metrics.has_processing_start) {
-      files.request_metrics << metrics.processing_start_ns;
-    }
-    files.request_metrics << ',';
-    if (metrics.has_processing_finish) {
-      files.request_metrics << metrics.processing_finish_ns;
-    }
-    files.request_metrics << ',';
+
+    // if (metrics.has_processing_start) {
+    //   files.request_metrics << metrics.processing_start_ns;
+    // }
+    // files.request_metrics << ',';
+
+    // if (metrics.has_processing_finish) {
+    //   files.request_metrics << metrics.processing_finish_ns;
+    // }
+    // files.request_metrics << ',';
+
     if (metrics.has_request_finish) {
       files.request_metrics << metrics.request_finish_ns;
     }
     files.request_metrics << ',';
-    if (metrics.processing_time_ms) {
-      files.request_metrics << *metrics.processing_time_ms;
+
+    // Action-reported measurements.
+    if (metrics.action_reported_processing_time_ms.has_value()) {
+      files.request_metrics << *metrics.action_reported_processing_time_ms;
     }
     files.request_metrics << ',';
-    if (metrics.end_to_end_time_ms) {
+
+    if (metrics.image_conversion_time_ms.has_value()) {
+      files.request_metrics << *metrics.image_conversion_time_ms;
+    }
+    files.request_metrics << ',';
+
+    if (metrics.perception_total_execution_time_ms.has_value()) {
+      files.request_metrics << *metrics.perception_total_execution_time_ms;
+    }
+    files.request_metrics << ',';
+
+    // // Durations calculated from lifecycle timestamps.
+    // if (metrics.lifecycle_processing_time_ms.has_value()) {
+    //   files.request_metrics << *metrics.lifecycle_processing_time_ms;
+    // }
+    // files.request_metrics << ',';
+
+    if (metrics.end_to_end_time_ms.has_value()) {
       files.request_metrics << *metrics.end_to_end_time_ms;
     }
+
     files.request_metrics << ',' << statusName(metrics.status) << '\n';
     files.request_metrics.flush();
 
     if (!files.request_metrics) {
-      return writeFailed("Request metrics CSV write failed for experiment " +
+      return writeFailed(
+        "Request metrics CSV write failed for experiment " +
         metrics.experiment_id);
     }
+
     return true;
   } catch (const std::exception & error) {
     return writeFailed(error.what());

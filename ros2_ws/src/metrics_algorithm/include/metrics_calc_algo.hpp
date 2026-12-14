@@ -1,6 +1,6 @@
 #ifndef METRICS_CALC_ALGO_HPP
 #define METRICS_CALC_ALGO_HPP
-
+#include <cmath>
 #include <cstdint>
 #include <optional>
 #include <string>
@@ -69,14 +69,18 @@ struct RequestMetrics
     std::int64_t processing_finish_ns{0};
     std::int64_t request_finish_ns{0};
 
+    std::optional<double> action_reported_processing_time_ms{std::nullopt};
+    std::optional<double> image_conversion_time_ms{std::nullopt};
+    std::optional<double> perception_total_execution_time_ms{std::nullopt};
+    std::optional<double> lifecycle_processing_time_ms{std::nullopt};
+    std::optional<double> end_to_end_time_ms{std::nullopt};
+
     // Explicit presence flags preserve timestamp zero as a valid value.
     bool has_request_start{false};
     bool has_processing_start{false};
     bool has_processing_finish{false};
     bool has_request_finish{false};
 
-    std::optional<double> processing_time_ms;
-    std::optional<double> end_to_end_time_ms;
 
     DurationValidity processing_duration_validity{DurationValidity::UNAVAILABLE};
     DurationValidity end_to_end_duration_validity{DurationValidity::UNAVAILABLE};
@@ -108,6 +112,9 @@ public:
     
     //processing the next request status
     static RequestStatus ProcessRequestStatus(const std::string input_EventType);
+
+    // Associates a perception measurement with an existing request.
+    bool processMeasurement(const MetricsEventData & event);
 };
 
 #endif

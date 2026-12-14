@@ -449,9 +449,7 @@ void MetricsNode::writerLoop()
 }
 
 //a function to process the events before writing it it takes metrics event data for the event along with the active request pair
-void MetricsNode::processAndWriteEvent(
-  const MetricsEventData & event,
-  std::set<std::pair<std::string, std::string>> & active_requests)
+void MetricsNode::processAndWriteEvent(const MetricsEventData & event, std::set<std::pair<std::string, std::string>> & active_requests)
 {
   //a flag to check if the transition is done right
   bool transition_accepted = false;
@@ -460,20 +458,22 @@ void MetricsNode::processAndWriteEvent(
   //the old metrics
   RequestMetrics previous_metrics;
   //checking if the event is accepted and the request id is not empty
-  if (isLifecycleEvent(event.event_type) && !event.request_id.empty()) {
+  if (isLifecycleEvent(event.event_type) && !event.request_id.empty())
+  {
     //we calculate here the metrics request
     previous_metrics = calculator_.calculateRequestMetrics(event.experiment_id, event.request_id);
     //we make the event if it's processed or not
     transition_accepted = calculator_.processEvent(event);
     //if the transition accepted we check for the conflicts or not
-    if (transition_accepted) {
+    if (transition_accepted)
+    {
       //checking if the id and the request already was existing or was being worked on it
-      if (!previous_metrics.request_id.empty() && !previous_metrics.execution_mode.empty() &&
-        !event.execution_mode.empty() && previous_metrics.execution_mode != event.execution_mode)
+      if (!previous_metrics.request_id.empty() && !previous_metrics.execution_mode.empty() && !event.execution_mode.empty() && previous_metrics.execution_mode != event.execution_mode)
       {
         //we add the conflict counter and through a message
         mode_conflicts_.fetch_add(1);
-        RCLCPP_WARN(
+        RCLCPP_WARN
+        (
           get_logger(),
           "Request '%s' in experiment '%s' changed execution_mode from '%s' to '%s'; keeping start mode",
           event.request_id.c_str(), event.experiment_id.c_str(),
@@ -486,19 +486,54 @@ void MetricsNode::processAndWriteEvent(
       //we make them into pair to store them
       const auto identity = std::make_pair(event.experiment_id, event.request_id);
 
-      if (isTerminalStatus(metrics.status)) {
+      if (isTerminalStatus(metrics.status))
+      {
         active_requests.erase(identity);
-      } else {
+      }
+      else
+      {
         active_requests.insert(identity);
+      }
+    }
+    else
+    {
+      RCLCPP_WARN
+      (
+        get_logger(),
+        "Rejected lifecycle event '%s' for request '%s'",
+        event.event_type.c_str(),
+        event.request_id.c_str()
+      );
+    }
+  }
+  else if(event.event_type == "PERCEPTION_RESULT_RECEIVED")
+  {
+    const bool request_summary_measurement = (event.metric_name == "action_reported_processing_time_ms" || event.metric_name == "image_conversion_time_ms" || event.metric_name == "perception_total_execution_time_ms");
+
+    if(request_summary_measurement)
+    {
+      if(!calculator_.processMeasurement(event))
+      {
+        invalid_measurements_.fetch_add(1);
+        RCLCPP_WARN
+        (
+          get_logger(),
+          "Rejected measurement '%s' for request '%s'",
+          event.metric_name.c_str(),
+          event.request_id.c_str()
+        );
       }
     }
   }
 
-  if (!csv_writer_->writeRawEvent(event)) {
+  if (!csv_writer_->writeRawEvent(event))
+  {
     persistence_failures_.fetch_add(1);
   }
-  if (transition_accepted && isTerminalStatus(metrics.status)) {
-    if (!csv_writer_->writeRequestMetrics(metrics)) {
+  if (transition_accepted && isTerminalStatus(metrics.status))
+  {
+    if (!csv_writer_->writeRequestMetrics(metrics))
+    {
       persistence_failures_.fetch_add(1);
     }
   }
