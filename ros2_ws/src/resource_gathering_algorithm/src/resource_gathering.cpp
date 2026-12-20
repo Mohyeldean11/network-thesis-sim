@@ -450,6 +450,13 @@ ResourceData ResourceGathering::collectSnapshot()
     data.network_latency_ms = network.latency_ms;
     data.network_packet_loss_percent = network.packet_loss_percent;
     data.network_available = network.available;
+    data.ram_available_bytes =  *data.ram_total_bytes - *data.ram_used_bytes;
 
     return data;
 }
+
+
+// ResourceData::operator-()
+// {
+//     return (this->ram_total_bytes - this->ram_used_bytes) ;
+// }

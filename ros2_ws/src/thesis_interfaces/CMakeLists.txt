@@ -9,7 +9,8 @@ find_package(builtin_interfaces REQUIRED)
 
 rosidl_generate_interfaces(${PROJECT_NAME}
   "action/RunPerception.action"
-  "msg/MetricEvent.msg" 
+  "msg/MetricEvent.msg"
+  "msg/ResourceSnapshot.msg" 
   DEPENDENCIES
     action_msgs
     sensor_msgs

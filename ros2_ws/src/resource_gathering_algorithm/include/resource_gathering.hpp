@@ -23,6 +23,7 @@ struct ResourceData
     std::optional<double> ram_usage_percent;
     std::optional<std::uint64_t> ram_used_bytes;
     std::optional<double> temperature_celsius;
+    std::optional<std::uint64_t> ram_available_bytes;
 
     // Dynamic network resources
     std::optional<double> network_latency_ms;
