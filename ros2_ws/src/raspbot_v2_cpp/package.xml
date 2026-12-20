@@ -1,0 +1,14 @@
+<?xml version="1.0"?>
+<package format="3">
+  <name>raspbot_v2_cpp</name>
+  <version>0.1.0</version>
+  <description>Native C++ I2C driver and A-B-A mission controller for Yahboom Raspbot V2.</description>
+  <maintainer email="maintainer@example.com">Thesis project</maintainer>
+  <license>Apache-2.0</license>
+  <buildtool_depend>ament_cmake</buildtool_depend>
+  <depend>rclcpp</depend>
+  <depend>std_msgs</depend>
+  <export>
+    <build_type>ament_cmake</build_type>
+  </export>
+</package>
