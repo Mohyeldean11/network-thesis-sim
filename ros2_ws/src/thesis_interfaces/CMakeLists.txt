@@ -11,6 +11,7 @@ rosidl_generate_interfaces(${PROJECT_NAME}
   "action/RunPerception.action"
   "msg/MetricEvent.msg"
   "msg/ResourceSnapshot.msg" 
+  "srv/GetResourceSnapshot.srv"
   DEPENDENCIES
     action_msgs
     sensor_msgs

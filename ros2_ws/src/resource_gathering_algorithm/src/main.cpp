@@ -72,11 +72,12 @@ void printSnapshot(int index, const ResourceData &d)
 int main(int argc, char *argv[])
 {
     ResourceGatheringConfig config;
-    config.host_id = "test-host";
-    config.network_target = (argc > 1) ? argv[1] : "8.8.8.8";
-    config.ping_count = 3;
+    if(argc > 1 )
+    {
+        config.network_target = argv[1];
+    }
 
-    std::cout << "Pinging target: " << config.network_target << "\n";
+    std::cout << "Host: " << config.host_id << " | Pinging target: " << config.network_target << " | count: " << config.ping_count << "\n";
 
     ResourceGathering gatherer(config);
 

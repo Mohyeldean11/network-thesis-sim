@@ -8,6 +8,11 @@ sensor_msgs \
 std_msgs \
 <other dependency package>
 
+
+colcon build --packages-select thesis_interfaces
+
+ros2 interface show thesis_interfaces/msg/ResourceSnapshot
+
 ros2 run thesis_perception_local perception_local_node --ros-args -r __ns:=/local
 
 

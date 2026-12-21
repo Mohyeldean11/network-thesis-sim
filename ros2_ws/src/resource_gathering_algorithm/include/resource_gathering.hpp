@@ -33,8 +33,8 @@ struct ResourceData
 
 struct ResourceGatheringConfig
 {
-    std::string host_id;
-    std::string network_target;
+    std::string host_id{"RPI5"};
+    std::string network_target{"192.168.0.3"};
     int ping_count{5};
 };
 
