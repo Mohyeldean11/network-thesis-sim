@@ -51,14 +51,14 @@ MetricsNode::MetricsNode()
   const auto qos = rclcpp::QoS(rclcpp::KeepLast(kEventQueueDepth)).reliable();
 
   //creating a subscriber of type msg::metricevent ,using the message ,qos , and binding both the callbackfunction event and 1 parameter for this callback
-  subscription_ = create_subscription<thesis_interfaces::msg::MetricEvent>("/metrics/events", qos,
-    std::bind(&MetricsNode::eventCallback, this, std::placeholders::_1));
+  subscription_ = create_subscription<thesis_interfaces::msg::MetricEvent>("/metrics/events", qos, std::bind(&MetricsNode::eventCallback, this, std::placeholders::_1));
 
   //creating a thread as when we receive a message and write it in the csv we dont want to be stuck also inside this operation until it finish so we create a thread and leave it
   writer_thread_ = std::thread(&MetricsNode::writerThreadEntry, this);
 
   //logging the data of the  of creating the node on screen
-  RCLCPP_INFO(
+  RCLCPP_INFO
+  (
     get_logger(),
     "Listening on /metrics/events; CSV root: %s",
     output_root_.c_str()
@@ -80,7 +80,8 @@ MetricsNode::~MetricsNode()
   //notifying the writer thread to wake up and check that stopping condition is true so we can exit
   queue_condition_.notify_one();
   //checking if the writer thread is running to join the process
-  if (writer_thread_.joinable()) {
+  if (writer_thread_.joinable()) 
+  {
     writer_thread_.join();
   }
   //logging the data at the end of the node working
@@ -195,7 +196,8 @@ void MetricsNode::eventCallback(thesis_interfaces::msg::MetricEvent::ConstShared
   //if message  is empty we add invalid events and throw a warning then return
   if(!message) {
     invalid_events_.fetch_add(1);
-    RCLCPP_WARN(
+    RCLCPP_WARN
+    (
       get_logger(),
       "Ignoring null MetricEvent message"
     );
@@ -205,7 +207,8 @@ void MetricsNode::eventCallback(thesis_interfaces::msg::MetricEvent::ConstShared
   if(!isValidExperimentId(message->experiment_id)) {
     //If the experiment ID is invalid, we reject the entire event.
     invalid_events_.fetch_add(1);
-    RCLCPP_WARN(
+    RCLCPP_WARN
+    (
       get_logger(),
       "Rejecting MetricEvent with missing or unsafe experiment_id"
     );
@@ -214,7 +217,8 @@ void MetricsNode::eventCallback(thesis_interfaces::msg::MetricEvent::ConstShared
   //If the timestamp is invalid, the event is rejected.
   if(message->timestamp.nanosec >= kNanosecondsPerSecond) {
     invalid_events_.fetch_add(1);
-    RCLCPP_WARN(
+    RCLCPP_WARN
+    (
       get_logger(),
       "Ignoring MetricEvent with nanosec outside [0, 1e9)"
     );
@@ -223,7 +227,8 @@ void MetricsNode::eventCallback(thesis_interfaces::msg::MetricEvent::ConstShared
   //An event without an event type is not useful for our processing.
   if(message->event_type.empty()) {
     invalid_events_.fetch_add(1);
-    RCLCPP_WARN(
+    RCLCPP_WARN
+    (
       get_logger(),
       "Rejecting MetricEvent with empty event_type"
     );
@@ -234,7 +239,8 @@ void MetricsNode::eventCallback(thesis_interfaces::msg::MetricEvent::ConstShared
   //checking if the event lifecycle and the message id is empty we add another invalid event
   if(lifecycle_event && message->request_id.empty()) {
     invalid_events_.fetch_add(1);
-    RCLCPP_WARN(
+    RCLCPP_WARN
+    (
       get_logger(),
       "Lifecycle event has no request_id; preserving raw event only"
     );
@@ -243,7 +249,8 @@ void MetricsNode::eventCallback(thesis_interfaces::msg::MetricEvent::ConstShared
   if(!lifecycle_event && !message->metric_name.empty() && !std::isfinite(message->metric_value)) {
     invalid_events_.fetch_add(1);
     invalid_measurements_.fetch_add(1);
-    RCLCPP_WARN(
+    RCLCPP_WARN
+    (
       get_logger(),
       "Non-finite measurement '%s' preserved in raw event log",
       message->metric_name.c_str()
@@ -253,7 +260,8 @@ void MetricsNode::eventCallback(thesis_interfaces::msg::MetricEvent::ConstShared
 
   if(message->event_id.empty()) {
     missing_event_ids_.fetch_add(1);
-    RCLCPP_WARN(
+    RCLCPP_WARN
+    (
       get_logger(),
       "MetricEvent has no event_id and cannot be deduplicated"
     );
@@ -264,7 +272,8 @@ void MetricsNode::eventCallback(thesis_interfaces::msg::MetricEvent::ConstShared
   //handling the result if it's a duplicate we increment the duplicate counter
   if(result == EnqueueResult::DUPLICATE) {
     duplicates_.fetch_add(1);
-    RCLCPP_WARN(
+    RCLCPP_WARN
+    (
       get_logger(),
       "Ignoring duplicate MetricEvent from the same source"
     );
@@ -272,7 +281,8 @@ void MetricsNode::eventCallback(thesis_interfaces::msg::MetricEvent::ConstShared
   //handling the result if the queue is full we increment the overflow counter
   else if(result == EnqueueResult::QUEUE_FULL) {
     queue_overflows_.fetch_add(1);
-    RCLCPP_ERROR(
+    RCLCPP_ERROR
+    (
       get_logger(),
       "Metrics queue full; event was rejected before calculation"
     );
@@ -280,7 +290,8 @@ void MetricsNode::eventCallback(thesis_interfaces::msg::MetricEvent::ConstShared
   //handling the result if it's stopping we increment the stopping counter
   else if(result == EnqueueResult::STOPPING) {
     rejected_stopping_.fetch_add(1);
-    RCLCPP_WARN(
+    RCLCPP_WARN
+    (
       get_logger(),
       "Metrics node is stopping; event was rejected"
     );
@@ -294,25 +305,30 @@ MetricsNode::EnqueueResult MetricsNode::enqueue(MetricsEventData event)
   //adding a queue mutex to prevent data corruption (RAII)
   std::lock_guard<std::mutex> lock(queue_mutex_);
   //if the queue is stopping then we make the enqueue result stopping for the thread of the node to  be exiting safely
-  if (stopping_) {
+  if (stopping_)
+  {
     return EnqueueResult::STOPPING;
   }
   //we create a key for duplicate events
   const auto key = deduplicationKey(event);
   //checking if the key is not empty and if also this key was found in the recent event key that already exists in the recent event keys we make this key of that event as duplicate event
-  if (!key.empty() && recent_event_keys_.find(key) != recent_event_keys_.end()) {
+  if (!key.empty() && recent_event_keys_.find(key) != recent_event_keys_.end())
+  {
     return EnqueueResult::DUPLICATE;
   }
   //if the queue size is now bigger than the max size of the queue we return that the queue is full
-  if (queue_.size() >= kEventQueueDepth) {
+  if (queue_.size() >= kEventQueueDepth)
+  {
     return EnqueueResult::QUEUE_FULL;
   }
   //if all of that passed then we push back that event add to the queue
   //but first we check two queues -> the RECENT ADDED KEYS ,,,,, THE DUPLICATE KEYS
   queue_.push_back(std::move(event));
-  if (!key.empty()) {
+  if (!key.empty())
+  {
     //here we remove duplicated keys if the duplicate size exceeded the assigned size
-    if (deduplication_order_.size() >= kDeduplicationWindow) {
+    if (deduplication_order_.size() >= kDeduplicationWindow)
+    {
 
       recent_event_keys_.erase(deduplication_order_.front());
 
@@ -331,51 +347,64 @@ MetricsNode::EnqueueResult MetricsNode::enqueue(MetricsEventData event)
 void MetricsNode::writerThreadEntry() noexcept
 {
   bool unexpected_failure = false;
-  try {
+  try
+  {
     writerLoop();
   }
   //if the writer loop could not write catch an error on the spot
-  catch (const std::exception & error) {
+  catch (const std::exception & error)
+  {
     //raising the failure flag
     unexpected_failure = true;
     //adding it to the failure counter
     writer_exceptions_.fetch_add(1);
 
-    RCLCPP_ERROR(
+    RCLCPP_ERROR
+    (
       get_logger(),
       "Metrics writer thread stopped after exception: %s",
       error.what()
     );
-  } catch (...) {
+  }
+  catch (...)
+  {
     unexpected_failure = true;
     writer_exceptions_.fetch_add(1);
-    RCLCPP_ERROR(
+    RCLCPP_ERROR
+    (
       get_logger(),
       "Metrics writer thread stopped after an unknown exception"
     );
   }
   //if the failure flag was raised before we lock the mutex and stop the thread in order to not corrupt or halt the software
-  if (unexpected_failure) {
+  if (unexpected_failure)
+  {
     std::lock_guard<std::mutex> lock(queue_mutex_);
     stopping_ = true;
     abandoned_events_.fetch_add(queue_.size());
     queue_.clear();
   }
   //Ensuring an unexpected exception still attempts to flush and close opened files.
-  try {
+  try
+  {
     if (!csv_writer_->close()) {
       persistence_failures_.fetch_add(1);
     }
-  } catch (const std::exception & error) {
+  }
+  catch (const std::exception & error)
+  {
     persistence_failures_.fetch_add(1);
     RCLCPP_ERROR(
       get_logger(),
       "Failed to close metric CSV files: %s",
       error.what()
     );
-  } catch (...) {
+  }
+  catch (...)
+  {
     persistence_failures_.fetch_add(1);
-    RCLCPP_ERROR(
+    RCLCPP_ERROR
+    (
       get_logger(),
       "Failed to close metric CSV files: unknown exception"
     );
@@ -387,7 +416,8 @@ void MetricsNode::writerThreadEntry() noexcept
 void MetricsNode::writerLoop()
 {
   std::set<std::pair<std::string, std::string>> active_requests;
-  while (true) {
+  while (true)
+  {
     MetricsEventData event;
     {
       std::unique_lock<std::mutex> lock(queue_mutex_);
@@ -398,48 +428,66 @@ void MetricsNode::writerLoop()
       event = std::move(queue_.front());
       queue_.pop_front();
     }
-    try {
+    try
+    {
       processAndWriteEvent(event, active_requests);
-    } catch (const std::exception & error) {
+    }
+    catch (const std::exception & error)
+    {
       writer_exceptions_.fetch_add(1);
-      RCLCPP_ERROR(
+      RCLCPP_ERROR
+      (
         get_logger(),
         "Failed to process queued metric event: %s",
         error.what()
       );
-      if (!csv_writer_->writeRawEvent(event)) {
+      if (!csv_writer_->writeRawEvent(event))
+      {
         persistence_failures_.fetch_add(1);
       }
-    } catch (...) {
+    }
+    catch (...)
+    {
       writer_exceptions_.fetch_add(1);
-      RCLCPP_ERROR(
+      RCLCPP_ERROR
+      (
         get_logger(),
         "Failed to process queued metric event: unknown exception"
       );
-      if (!csv_writer_->writeRawEvent(event)) {
+      if (!csv_writer_->writeRawEvent(event))
+      {
         persistence_failures_.fetch_add(1);
       }
     }
   }
 
   // Preserve every accepted, nonterminal request as its last observed state at shutdown.
-  for (const auto & identity : active_requests) {
-    try {
+  for (const auto & identity : active_requests)
+  {
+    try
+    {
       const auto metrics = calculator_.calculateRequestMetrics(identity.first, identity.second);
-      if (!isTerminalStatus(metrics.status) && !csv_writer_->writeRequestMetrics(metrics)) {
+      if (!isTerminalStatus(metrics.status) && !csv_writer_->writeRequestMetrics(metrics))
+      {
         persistence_failures_.fetch_add(1);
       }
-    } catch (const std::exception & error) {
+    }
+    catch (const std::exception & error)
+    {
       writer_exceptions_.fetch_add(1);
-      RCLCPP_ERROR(
+      RCLCPP_ERROR
+      (
         get_logger(),
         "Failed to persist incomplete request '%s': %s",
         identity.second.c_str(),
         error.what()
       );
-    } catch (...) {
+    }
+    catch (...)
+    {
       writer_exceptions_.fetch_add(1);
-      RCLCPP_ERROR(
+      RCLCPP_ERROR
+      (
         get_logger(),
         "Failed to persist incomplete request '%s': unknown exception",
         identity.second.c_str()
@@ -526,6 +574,10 @@ void MetricsNode::processAndWriteEvent(const MetricsEventData & event, std::set<
     }
   }
 
+  // Resource snapshot measurements arrive as ordinary MetricEvent messages
+  // from PlacementNode (event_type = RESOURCE_SNAPSHOT_RECEIVED). They use
+  // this same generic raw-event path, so every accepted resource measurement
+  // is correlated by request_id and persisted in raw_events.csv.
   if (!csv_writer_->writeRawEvent(event))
   {
     persistence_failures_.fetch_add(1);

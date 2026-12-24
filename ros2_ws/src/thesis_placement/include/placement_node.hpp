@@ -6,6 +6,7 @@
 #include <sensor_msgs/msg/image.hpp>
 #include <thesis_interfaces/action/run_perception.hpp>
 #include <thesis_interfaces/msg/metric_event.hpp>
+#include <thesis_interfaces/srv/get_resource_snapshot.hpp>
 
 #include <chrono>
 #include <cstdint>
@@ -30,6 +31,12 @@ namespace thesis_placement
         bool processing_goal{false};
         bool perception_choice{false}; // Existing alternating baseline: false -> EDGE, true -> LOCAL.
 
+        // Resource snapshot service type used by the placement service client.
+        // using GetResourceSnapshot = thesis_interfaces::srv::GetResourceSnapshot;
+
+        // Store the perception goal while the asynchronous resource request is pending.
+        RunPerception::Goal active_goal_;
+
         std::uint64_t task_id_counter{0};
         std::uint64_t event_sequence_number_{0};
 
@@ -46,11 +53,18 @@ namespace thesis_placement
         rclcpp_action::Client<RunPerception>::SharedPtr Local_perception_action_client;
 
         rclcpp::Publisher<thesis_interfaces::msg::MetricEvent>::SharedPtr metric_publisher_;
+        // Client used to request a fresh resource snapshot before dispatching perception.
+        rclcpp::Client<thesis_interfaces::srv::GetResourceSnapshot>::SharedPtr resource_client_;
 
         void image_callback(sensor_msgs::msg::Image::ConstSharedPtr image_msg);
         void goal_response_callback(GoalHandleRunPerception::SharedPtr goal_handle);
         void result_callback(const GoalHandleRunPerception::WrappedResult & result);
 
+        // Handles the resource snapshot returned by the service server.
+        void resourceResponse_callback(rclcpp::Client<thesis_interfaces::srv::GetResourceSnapshot>::SharedFuture future);
+
+        void sendPerceptionGoal(const RunPerception::Goal &goal);
+        
         void publishMetricEvent
         (
             const std::string & event_type,

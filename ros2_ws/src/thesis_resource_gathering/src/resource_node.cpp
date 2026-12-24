@@ -17,19 +17,25 @@ ResourceGatheringNode::ResourceGatheringNode(): Node("resource_gathering_node")
     
     service_ = 
     this->create_service<
-    thesis_interfaces::srv::GetResourceSnapshot>(
-    "/get_resource_snapshot",
-    std::bind(
-        &ResourceGatheringNode::handleRequest,
-        this,
-        std::placeholders::_1,
-        std::placeholders::_2));
+    thesis_interfaces::srv::GetResourceSnapshot>
+    (
+        "/get_resource_snapshot",
+        std::bind
+        (
+            &ResourceGatheringNode::handleRequest,
+            this,
+            std::placeholders::_1,
+            std::placeholders::_2
+        )
+    );
 
-    RCLCPP_INFO(
+    RCLCPP_INFO
+    (
         this->get_logger(),
         "Resource gathering service ready. Host: %s, Edge: %s",
         host_id.c_str(),
-        network_target.c_str());
+        network_target.c_str()
+    );
 
 }
 
@@ -67,14 +73,16 @@ void ResourceGatheringNode::handleRequest(const std::shared_ptr<thesis_interface
     snapshot.robot_available = true;
     snapshot.edge_available = data.network_available.value_or(false);
 
-    RCLCPP_INFO(
+    RCLCPP_INFO
+    (
         this->get_logger(),
         "Snapshot %u | CPU: %.2f%% | RAM: %.2f%% | RTT: %.2f ms | Edge: %s",
         snapshot.sequence_number,
         snapshot.robot_cpu_usage,
         snapshot.robot_ram_usage,
         snapshot.network_rtt_ms,
-        snapshot.edge_available ? "available" : "unavailable");
+        snapshot.edge_available ? "available" : "unavailable"
+    );
 }
 
 

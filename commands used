@@ -9,11 +9,26 @@ std_msgs \
 <other dependency package>
 
 
-colcon build --packages-select thesis_interfaces
 
-ros2 interface show thesis_interfaces/msg/ResourceSnapshot
+docker exec -it ros2_ws_container_v1 bash
+source install/setup.bash
+
+
+ros2 run thesis_placement
+
+ros2 run thesis_metrics thesis_metrics_node 
+
+ros2 run thesis_resource_gathering resource_gathering_node 
+
 
 ros2 run thesis_perception_local perception_local_node --ros-args -r __ns:=/local
 
 
+
 ros2 run thesis_perception_edge perception_edge_node --ros-args -r __ns:=/edge
+
+
+ros2 run thesis_sensor camera_node 
+
+
+ros2 interface show thesis_interfaces/msg/ResourceSnapshot
