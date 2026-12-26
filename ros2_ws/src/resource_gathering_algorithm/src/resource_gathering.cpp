@@ -1,4 +1,4 @@
-#include "resource_gathering.hpp"
+#include "./../include/resource_gathering.hpp"
 
 #include <cctype>
 #include <chrono>

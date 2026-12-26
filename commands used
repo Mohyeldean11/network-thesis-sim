@@ -1,5 +1,11 @@
+echo "ROS_DISTRO=$ROS_DISTRO"
+echo "ROS_DOMAIN_ID=$ROS_DOMAIN_ID"
+echo "RMW_IMPLEMENTATION=$RMW_IMPLEMENTATION"
+
+ros2 doctor --report
 
 
+docker run -it  --network host \  --ipc host \ --name thesis_container \ -v ~/network-thesis-sim:/workspace/network-thesis-sim \ thesis-ros2:jazzy
 docker build -t "name of the file" -f "file path"  .
 
 
