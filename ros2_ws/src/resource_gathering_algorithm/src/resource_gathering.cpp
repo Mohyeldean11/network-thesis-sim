@@ -1,6 +1,8 @@
-#include "./../include/resource_gathering.hpp"
+#include "resource_gathering.hpp"
 
 #include <cctype>
+#include <chrono>
+#include <condition_variable>
 #include <exception>
 #include <cstdio>
 #include <fstream>
@@ -169,8 +171,24 @@ std::optional<bool> parseNetworkAvailability(const std::string &output)
 
 }  // namespace
 
-ResourceGathering::ResourceGathering(const ResourceGatheringConfig &config): config_(config)
+ResourceGathering::ResourceGathering(const ResourceGatheringConfig &config)
+: config_(config)
 {
+    // Start network monitoring independently of snapshot requests.
+    worker_thread_ = std::thread(
+        &ResourceGathering::collectNetworkMetrics,
+        this);
+}
+
+ResourceGathering::~ResourceGathering()
+{
+    keep_running_.store(false);
+    wait_condition_.notify_all();
+
+    if (worker_thread_.joinable())
+    {
+        worker_thread_.join();
+    }
 }
 
 std::string ResourceGathering::collectCPUModel()
@@ -379,51 +397,75 @@ std::optional<double> ResourceGathering::collectRAMUsage(ResourceData &resource_
     return (static_cast<double>(used_bytes) / static_cast<double>(total_bytes)) * 100.0;
 }
 
-ResourceGathering::NetworkProbeResult
-
-ResourceGathering::collectNetworkMetrics()
+// Continuously probe the Edge PC in the background. The target interval is
+// 300 ms between probe starts; a probe is never overlapped with another probe.
+void ResourceGathering::collectNetworkMetrics()
 {
-    NetworkProbeResult result;
-
     if (!isSafeNetworkTarget(config_.network_target) || config_.ping_count <= 0)
     {
-        return result;
+        // Publish an invalid measurement so snapshots do not mistake missing
+        // monitoring data for a reachable Edge PC.
+        std::lock_guard<std::mutex> lock(network_mutex_);
+        shared_network_data_ = network_data{};
+        return;
     }
 
-    // The destination is validated above. One probe provides availability,
-    // packet loss, and (when replies arrive) average RTT.
+    // The configured ping count defaults to one. A one-second per-reply timeout
+    // bounds how long a failed probe can delay the next probe and shutdown.
     const std::string command =
         "ping -n -c " + std::to_string(config_.ping_count) +
-        " -W 2 " + config_.network_target + " 2>&1";
+        " -W 1 " + config_.network_target + " 2>&1";
 
-    FILE *pipe = popen(command.c_str(), "r");
+    constexpr auto probe_interval = std::chrono::milliseconds(300);
+    auto next_probe_time = std::chrono::steady_clock::now();
 
-    if (pipe == nullptr)
+    while (keep_running_.load())
     {
-        return result;
+        const auto probe_start = std::chrono::steady_clock::now();
+        FILE *pipe = popen(command.c_str(), "r");
+
+        network_data fresh_data{};
+        std::string output;
+
+        if (pipe != nullptr)
+        {
+            char buffer[256];
+            while (fgets(buffer, sizeof(buffer), pipe) != nullptr)
+            {
+                output += buffer;
+            }
+            (void)pclose(pipe);
+
+            fresh_data.packet_loss_percent = parsePacketLossPercent(output);
+            fresh_data.available = parseNetworkAvailability(output);
+
+            if (fresh_data.available.has_value() && fresh_data.available.value())
+            {
+                fresh_data.latency_ms = parseAverageLatencyMs(output);
+            }
+
+            fresh_data.measurement_valid =
+                fresh_data.packet_loss_percent.has_value() &&
+                fresh_data.available.has_value();
+        }
+
+        // Timestamp every completed attempt, including a failed/unparseable
+        // attempt. measurement_valid distinguishes valid results from errors.
+        fresh_data.last_update = std::chrono::steady_clock::now();
+        {
+            std::lock_guard<std::mutex> lock(network_mutex_);
+            shared_network_data_ = fresh_data;
+        }
+
+        // Keep a 300 ms target interval between probe starts. If ping itself
+        // takes longer, immediately begin the next iteration after it finishes.
+        next_probe_time = probe_start + probe_interval;
+        std::unique_lock<std::mutex> wait_lock(wait_mutex_);
+        wait_condition_.wait_until(
+            wait_lock,
+            next_probe_time,
+            [this]() { return !keep_running_.load(); });
     }
-
-    char buffer[256];
-    std::string output;
-
-    while (fgets(buffer, sizeof(buffer), pipe) != nullptr)
-    {
-        output += buffer;
-    }
-
-    // A non-zero ping exit code is expected when packets are lost. Do not
-    // discard useful summary statistics solely because of that exit code.
-    (void)pclose(pipe);
-
-    result.packet_loss_percent = parsePacketLossPercent(output);
-    result.available = parseNetworkAvailability(output);
-
-    if (result.available.has_value() && result.available.value())
-    {
-        result.latency_ms = parseAverageLatencyMs(output);
-    }
-
-    return result;
 }
 
 ResourceData ResourceGathering::collectSnapshot()
@@ -444,13 +486,34 @@ ResourceData ResourceGathering::collectSnapshot()
     data.temperature_celsius = collectTemperature();
     data.ram_usage_percent = collectRAMUsage(data);
 
-    // One network probe keeps the three network metrics time-consistent and
-    // avoids launching three separate ping processes per snapshot.
-    const NetworkProbeResult network = collectNetworkMetrics();
-    data.network_latency_ms = network.latency_ms;
-    data.network_packet_loss_percent = network.packet_loss_percent;
-    data.network_available = network.available;
-    data.ram_available_bytes =  *data.ram_total_bytes - *data.ram_used_bytes;
+    // Copy the most recent background network measurement. No ping process is
+    // started here, so snapshot collection does not wait for network probing.
+    network_data latest_network_data;
+    {
+        std::lock_guard<std::mutex> lock(network_mutex_);
+        latest_network_data = shared_network_data_;
+    }
+
+    // Reject stale measurements. A stopped or delayed monitor must not make an
+    // old successful ping look like the Edge PC is still reachable.
+    constexpr auto network_freshness_limit = std::chrono::milliseconds(1500);
+    const auto now = std::chrono::steady_clock::now();
+    const bool network_data_is_fresh =
+        latest_network_data.measurement_valid &&
+        latest_network_data.last_update.time_since_epoch().count() != 0 &&
+        now - latest_network_data.last_update <= network_freshness_limit;
+
+    if (network_data_is_fresh)
+    {
+        data.network_latency_ms = latest_network_data.latency_ms;
+        data.network_packet_loss_percent = latest_network_data.packet_loss_percent;
+        data.network_available = latest_network_data.available;
+    }
+    
+    if(data.ram_total_bytes.has_value() && data.ram_used_bytes.has_value())
+    {
+        data.ram_available_bytes =  *data.ram_total_bytes - *data.ram_used_bytes;
+    }
 
     return data;
 }

@@ -1,3 +1,13 @@
+
+
+docker build -t "name of the file" -f "file path"  .
+
+
+docker run -it --name "name of container" -v "path of the volume on the host:virtual host" "name of the image"
+
+git clean -df
+git reset --hard HEAD
+
 create a package :
 ros2 pkg create <package name> \
 --build-type ament_cmake \

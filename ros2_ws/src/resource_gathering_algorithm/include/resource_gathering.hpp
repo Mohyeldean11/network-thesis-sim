@@ -1,10 +1,14 @@
 #ifndef RESOURCE_GATHERING_HPP_
 #define RESOURCE_GATHERING_HPP_
 
+#include <atomic>
 #include <chrono>
+#include <condition_variable>
 #include <cstdint>
+#include <mutex>
 #include <optional>
 #include <string>
+#include <thread>
 
 struct ResourceData
 {
@@ -35,20 +39,32 @@ struct ResourceGatheringConfig
 {
     std::string host_id{"RPI5"};
     std::string network_target{"192.168.0.3"};
-    int ping_count{5};
+    int ping_count{1};
+};
+
+struct network_data
+{
+    std::optional<double> latency_ms;
+    std::optional<double> packet_loss_percent;
+    std::optional<bool> available;
+    std::chrono::steady_clock::time_point last_update{};
+    bool measurement_valid{false};
 };
 
 class ResourceGathering
 {
 private:
-    struct NetworkProbeResult
-    {
-        std::optional<double> latency_ms;
-        std::optional<double> packet_loss_percent;
-        std::optional<bool> available;
-    };
-
     ResourceGatheringConfig config_;
+
+    // Latest network result shared between the monitor and snapshot caller.
+    network_data shared_network_data_{};
+    std::mutex network_mutex_;
+
+    // Controls the monitor thread and allows prompt interruption of its wait.
+    std::atomic<bool> keep_running_{true};
+    std::mutex wait_mutex_;
+    std::condition_variable wait_condition_;
+    std::thread worker_thread_;
 
     // Internal CPU sampling state. These counters are not exposed in ResourceData.
     std::uint64_t previous_total_cpu_time_{0};
@@ -65,13 +81,17 @@ private:
     std::optional<double> collectCPULoad();
     std::optional<double> collectRAMUsage(ResourceData &resource_data);
 
-    // One ping process supplies all network measurements for this snapshot.
-    NetworkProbeResult collectNetworkMetrics();
+    // Runs continuously in the background; never called by collectSnapshot().
+    void collectNetworkMetrics();
 
 public:
     explicit ResourceGathering(const ResourceGatheringConfig &config = {});
+    ~ResourceGathering();
+
+    ResourceGathering(const ResourceGathering &) = delete;
+    ResourceGathering &operator=(const ResourceGathering &) = delete;
 
     ResourceData collectSnapshot();
 };
 
-#endif  // RESOURCE_GATHERING_HPP_
+#endif  // RESOURCE_GATHERING_UPGRADE_HPP_
