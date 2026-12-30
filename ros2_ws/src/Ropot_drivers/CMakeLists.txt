@@ -1,12 +1,12 @@
 cmake_minimum_required(VERSION 3.16)
 
-project(raspbot_drivers)
+project(Ropot_drivers)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
 add_executable(robot_hardware_test
-    src/main.cpp
+    main.cpp
     src/i2c_controller.cpp
     src/motor_controller.cpp
     src/servo_controller.cpp

@@ -12,6 +12,7 @@
 #include <sys/ioctl.h>
 #include <unistd.h>
 
+I2CController GLOBALI2C_Controller;
 
 
 I2CController::I2CController(const std::string & device_path, std::uint8_t device_address)

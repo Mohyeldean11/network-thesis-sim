@@ -5,8 +5,8 @@
 
 enum class ServoID : std::uint8_t
 {
-    VerticalServo = 1,
-    HorizontalServo = 2
+    VerticalServo = 2,
+    HorizontalServo = 1
 };
 
 class ServoController

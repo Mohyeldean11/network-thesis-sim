@@ -27,6 +27,7 @@ std_msgs \
 
 
 docker exec -it ros2_ws_container_v1 bash
+
 source install/setup.bash
 
 
@@ -48,3 +49,19 @@ ros2 run thesis_sensor camera_node
 
 
 ros2 interface show thesis_interfaces/msg/ResourceSnapshot
+
+
+
+
+cmake -S . -B build
+
+cmake --build build -j4
+
+
+fastdds discovery -i 0 -l 192.x.x.x -p <portnumber>
+
+
+export ROS_SUPER_CLIENT=TRUE
+
+
+ros2 run rqt_image_view rqt_image_view

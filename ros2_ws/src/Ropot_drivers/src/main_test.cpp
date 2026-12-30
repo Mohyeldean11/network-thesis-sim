@@ -40,13 +40,13 @@ constexpr MotorSpeed TEST_SPEED = MotorSpeed::_75PERC;
 constexpr std::uint16_t OBSTACLE_DISTANCE_CM = 10;
 
 // Camera horizontal servo configuration.
+constexpr std::uint8_t CAMERA_SCAN_STEP = 5;
 constexpr std::uint8_t CAMERA_CENTER = 90;
-constexpr std::uint8_t CAMERA_LEFT_LIMIT = 20;
-constexpr std::uint8_t CAMERA_RIGHT_LIMIT = 150;
-constexpr std::uint8_t CAMERA_STEP = 10;
+constexpr std::uint8_t CAMERA_MIN_ANGLE = 30;
+constexpr std::uint8_t CAMERA_MAX_ANGLE = 150;
 
 // Camera settling time.
-constexpr auto CAMERA_SETTLING_TIME = 250ms;
+constexpr auto CAMERA_SETTLE_TIME = std::chrono::milliseconds(100);
 
 // Ultrasonic polling interval.
 constexpr auto SENSOR_POLL_INTERVAL = 100ms;
@@ -58,63 +58,33 @@ constexpr auto SHORT_MOVEMENT_DURATION = 1000ms;
 // CAMERA SCANNING
 // ==================================================
 
-void ScanCamera(ServoController & servo)
+void ScanCamera(ServoController& servo)
 {
-    std::cout << "\n[CAMERA] Starting horizontal scan...\n";
-
-    // Move from center towards the right.
-    for (int angle = CAMERA_CENTER;
-         angle <= CAMERA_RIGHT_LIMIT;
-         angle += CAMERA_STEP)
+    // Scan from center towards the right.
+    for (std::uint8_t angle = CAMERA_CENTER; angle <= CAMERA_MAX_ANGLE; angle += CAMERA_SCAN_STEP)
     {
-        if (stop_requested)
-            break;
-
-        servo.Set_HorizontalServo_Angle(
-            static_cast<std::uint8_t>(angle));
-
-        std::cout << "[CAMERA] Angle: "
-                  << angle << '\n';
-
-        std::this_thread::sleep_for(CAMERA_SETTLING_TIME);
+        servo.Set_HorizontalServo_Angle(angle);
+        std::this_thread::sleep_for(CAMERA_SETTLE_TIME);
     }
 
-    // Move from right towards the left.
-    for (int angle = CAMERA_RIGHT_LIMIT;
-         angle >= CAMERA_LEFT_LIMIT;
-         angle -= CAMERA_STEP)
+    // Scan from right towards the left.
+    for (int angle = CAMERA_MAX_ANGLE; angle >= CAMERA_MIN_ANGLE; angle -= CAMERA_SCAN_STEP)
     {
-        if (stop_requested)
-            break;
+        servo.Set_HorizontalServo_Angle(static_cast<std::uint8_t>(angle));
 
-        servo.Set_HorizontalServo_Angle(
-            static_cast<std::uint8_t>(angle));
-
-        std::cout << "[CAMERA] Angle: "
-                  << angle << '\n';
-
-        std::this_thread::sleep_for(CAMERA_SETTLING_TIME);
+        std::this_thread::sleep_for(CAMERA_SETTLE_TIME);
     }
 
     // Return to the center.
-    if (!stop_requested)
-    {
-        servo.Set_HorizontalServo_Angle(CAMERA_CENTER);
-
-        std::this_thread::sleep_for(CAMERA_SETTLING_TIME);
-    }
-
-    std::cout << "[CAMERA] Scan completed.\n";
+    servo.Set_HorizontalServo_Angle(CAMERA_CENTER);
+    std::this_thread::sleep_for(CAMERA_SETTLE_TIME);
 }
 
 // ==================================================
 // ROBOT ROTATION
 // ==================================================
 
-void RotateRobot(
-    MotorController & motor,
-    CAR_ANGLE angle,
-    RotationDirection direction)
+void RotateRobot(MotorController & motor,CAR_ANGLE angle,RotationDirection direction)
 {
     if (stop_requested)
         return;
@@ -148,11 +118,9 @@ void RotateRobot(
 
 bool ObstacleDetected(UltrasonicController & ultrasonic)
 {
-    const std::uint16_t distance =
-        ultrasonic.Read_Distance_cm();
+    const std::uint16_t distance =ultrasonic.Read_Distance_cm();
 
-    std::cout << "[ULTRASONIC] Distance: "
-              << distance << " cm\n";
+    std::cout << "[ULTRASONIC] Distance: "<< distance << " cm\n";
 
     // Zero is treated as an invalid reading.
     if (distance == 0)
@@ -167,9 +135,7 @@ bool ObstacleDetected(UltrasonicController & ultrasonic)
 // MOVE FORWARD UNTIL OBSTACLE
 // ==================================================
 
-bool MoveUntilObstacle(
-    MotorController & motor,
-    UltrasonicController & ultrasonic)
+bool MoveUntilObstacle(MotorController & motor,UltrasonicController & ultrasonic)
 {
     std::cout << "\n[TASK] Moving forward...\n";
 
@@ -206,10 +172,7 @@ bool MoveUntilObstacle(
 // SHORT FORWARD MOVEMENT
 // ==================================================
 
-void MoveForwardFor(
-    MotorController & motor,
-    UltrasonicController & ultrasonic,
-    std::chrono::milliseconds duration)
+void MoveForwardFor(MotorController & motor,UltrasonicController & ultrasonic,std::chrono::milliseconds duration)
 {
     std::cout << "\n[TASK] Short forward movement...\n";
 
@@ -289,10 +252,7 @@ int main()
             throw std::runtime_error("Stop requested");
 
         // First 360-degree rotation.
-        RotateRobot(
-            *motor,
-            CAR_ANGLE::ANGLE360,
-            RotationDirection::CLOCKWISE
+        RotateRobot(*motor,CAR_ANGLE::ANGLE360,RotationDirection::CLOCKWISE
         );
 
         if (stop_requested)
@@ -305,10 +265,7 @@ int main()
             throw std::runtime_error("Stop requested");
 
         // Second 360-degree rotation.
-        RotateRobot(
-            *motor,
-            CAR_ANGLE::ANGLE360,
-            RotationDirection::CLOCKWISE
+        RotateRobot( *motor, CAR_ANGLE::ANGLE360, RotationDirection::CLOCKWISE
         );
 
         // --------------------------------------------------
@@ -324,11 +281,7 @@ int main()
             throw std::runtime_error("Stop requested");
 
         // Rotate right by 90 degrees.
-        RotateRobot(
-            *motor,
-            CAR_ANGLE::ANGLE90,
-            RotationDirection::CLOCKWISE
-        );
+        RotateRobot(*motor,CAR_ANGLE::ANGLE90,RotationDirection::CLOCKWISE);
 
         // --------------------------------------------------
         // SECOND OBSTACLE
@@ -343,20 +296,14 @@ int main()
             throw std::runtime_error("Stop requested");
 
         // Rotate left by 180 degrees.
-        RotateRobot(
-            *motor,
-            CAR_ANGLE::ANGLE180,
-            RotationDirection::COUNTERCLOCKWISE
+        RotateRobot( *motor, CAR_ANGLE::ANGLE180, RotationDirection::COUNTERCLOCKWISE
         );
 
         // --------------------------------------------------
         // SHORT FORWARD MOVEMENT
         // --------------------------------------------------
 
-        MoveForwardFor(
-            *motor,
-            ultrasonic,
-            SHORT_MOVEMENT_DURATION
+        MoveForwardFor( *motor, ultrasonic, SHORT_MOVEMENT_DURATION
         );
 
         if (stop_requested)
@@ -369,10 +316,7 @@ int main()
             throw std::runtime_error("Stop requested");
 
         // Rotate right by another 90 degrees.
-        RotateRobot(
-            *motor,
-            CAR_ANGLE::ANGLE90,
-            RotationDirection::CLOCKWISE
+        RotateRobot( *motor, CAR_ANGLE::ANGLE90, RotationDirection::CLOCKWISE
         );
 
         // --------------------------------------------------
@@ -421,8 +365,7 @@ int main()
         }
         catch (const std::exception & e)
         {
-            std::cerr << "[SHUTDOWN ERROR] "
-                      << e.what() << '\n';
+            std::cerr << "[SHUTDOWN ERROR] " << e.what() << '\n';
         }
     }
 
