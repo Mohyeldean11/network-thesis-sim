@@ -12,8 +12,8 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 	build-essential \
 	ros-jazzy-cv-bridge \
 	libopencv-dev \
-	install tree \
-	install libopencv-dev v4l-utils\
+	tree \
+	v4l-utils \
 	&& rm -rf /var/lib/apt/lists/*
 
 
