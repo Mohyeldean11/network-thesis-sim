@@ -727,14 +727,14 @@ namespace thesis_placement
 
         publish_valid_double
         (
-            "edge_density",
-            perception_result.edge_density,
+            "color_coverage",
+            perception_result.color_coverage,
             "percent",
-            "Percentage of non-zero pixels in the Canny edge image"
+            "Percentage of image pixels classified within the configured color ranges"
         );
 
-        // Zero indicates that these measurements were not obtained.
-        // Do not publish unavailable dimensions or pixel counts.
+        // Image dimensions must be positive to be considered valid.
+        // Zero colored pixels and zero detected regions are valid perception results.
         if (perception_result.image_width > 0)
         {
             publishMetricEvent
@@ -746,7 +746,7 @@ namespace thesis_placement
                 "processed_image_width",
                 static_cast<double>(perception_result.image_width),
                 "pixels",
-                "Width of the processed edge image"
+                "Width of the processed image"
             );
         }
 
@@ -761,24 +761,35 @@ namespace thesis_placement
                 "processed_image_height",
                 static_cast<double>(perception_result.image_height),
                 "pixels",
-                "Height of the processed edge image"
+                "Height of the processed image"
             );
         }
 
-        if (perception_result.feature_count > 0)
-        {
-            publishMetricEvent
-            (
-                "PERCEPTION_RESULT_RECEIVED",
-                request_id,
-                execution_mode,
-                image_id,
-                "edge_pixel_count",
-                static_cast<double>(perception_result.feature_count),
-                "pixels",
-                "Number of non-zero pixels in the Canny edge image"
-            );
-        }
+        // if (perception_result.colored_pixel_count > 0)
+        // {
+        publishMetricEvent
+        (
+            "PERCEPTION_RESULT_RECEIVED",
+            request_id,
+            execution_mode,
+            image_id,
+            "colored_pixel_count",
+            static_cast<double>(perception_result.colored_pixel_count),
+            "pixels",
+            "Number of pixels classified within the configured color ranges"
+        );
+        publishMetricEvent
+        (
+            "PERCEPTION_RESULT_RECEIVED",
+            request_id,
+            execution_mode,
+            image_id,
+            "detected_region_count",
+            static_cast<double>(perception_result.detections.size()),
+            "regions",
+            "Number of geometrically filtered colored regions detected in the image"
+        );
+        // }
 
         // 2. Handle the action outcome.
         switch (result.code)

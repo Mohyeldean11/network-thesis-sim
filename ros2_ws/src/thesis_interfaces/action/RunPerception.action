@@ -9,20 +9,26 @@ uint64 task_id
 bool success
 string message
 
-# Algorithm execution ,OpenCV algorithm duration
+# ALGORITHM EXECUTION, OPENCV ALGORITHM DURATION
 float64 processing_time_ms
 
-# Image conversion ROS image to OpenCV conversion
+# IMAGE CONVERSION, ROS IMAGE TO OPENCV
 float64 image_conversion_time_ms
 
-# Complete execution inside perception node ,Time from beginning of execute_goal() until its result is ready
+# COMPLETE EXECUTION INSIDE PERCEPTION NODE
 float64 total_execution_time_ms
 
-# Perception output
+# PERCEPTION OUTPUT
 uint32 image_width
 uint32 image_height
-uint32 feature_count #Number of detected edge pixels
-float64 edge_density
+
+# COLOR DETECTION METRICS
+uint32 colored_pixel_count
+float64 color_coverage
+
+# INDIVIDUAL COLOR DETECTIONS
+thesis_interfaces/ColorDetection[] detections
+
 ---
 # FEEDBACK
 uint64 task_id

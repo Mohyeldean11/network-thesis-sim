@@ -1,0 +1,22 @@
+services:
+  thesis_rpi:
+    container_name: thesis_edge
+
+    build:
+      context: .
+      dockerfile: Dockerfile
+
+    image: network-thesis-edge:jazzy
+
+    network_mode: host
+
+    devices:
+      - "/dev/video0:/dev/video0"
+
+    volumes:
+      - ../ros2_ws:/workspace/ros2_ws
+
+    working_dir: /workspace/ros2_ws
+
+    stdin_open: true
+    tty: true

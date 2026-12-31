@@ -65,3 +65,20 @@ export ROS_SUPER_CLIENT=TRUE
 
 
 ros2 run rqt_image_view rqt_image_view
+
+
+
+# Build
+docker compose build
+
+# Start
+docker compose up -d
+
+# Enter container
+docker compose exec thesis_rpi bash
+
+# Stop
+docker compose down
+
+# View logs
+docker compose logs -f

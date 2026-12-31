@@ -136,76 +136,117 @@ void PerceptionEdgeNode::handle_accepted(const std::shared_ptr<GoalHandleRunPerc
 void PerceptionEdgeNode::execute_goal(const std::shared_ptr<GoalHandleRunPerception> goal_handle)
 {
     using Clock = std::chrono::steady_clock;
+
     const auto execution_start = Clock::now();
 
     auto result = std::make_shared<RunPerception::Result>();
+
+    // INITIALIZE ACTION RESULT
     result->task_id = goal_handle->get_goal()->task_id;
     result->success = false;
     result->message = "";
 
-    result->processing_time_ms =0.0;
+    result->processing_time_ms = 0.0;
     result->image_conversion_time_ms = 0.0;
     result->total_execution_time_ms = 0.0;
+
     result->image_width = 0;
     result->image_height = 0;
-    result->feature_count = 0;
-    result->edge_density = 0.0;
+
+    result->colored_pixel_count = 0;
+    result->color_coverage = 0.0;
+
+    result->detections.clear();
+
     auto conversion_start = execution_start;
     bool conversion_attempted = false;
 
     try
     {
-        // 1. Extract the ROS image from the action goal
+        // 1. Extract the ROS image from the action goal.
         const sensor_msgs::msg::Image &raw_image = goal_handle->get_goal()->image;
 
-        // Measure ROS image -> OpenCV image conversion.
+        // 2. Measure ROS image -> OpenCV image conversion.
         conversion_start = Clock::now();
         conversion_attempted = true;
-        
-        // 2. Convert ROS image to OpenCV image
-        cv_bridge::CvImagePtr cv_image = cv_bridge::toCvCopy(raw_image,"bgr8");
 
-        //calculating the conversion time of the image
-        result->image_conversion_time_ms = std::chrono::duration<double,std::milli>(Clock::now() - conversion_start).count();
-        
-        // 3. Run the perception algorithm
+        cv_bridge::CvImagePtr cv_image = cv_bridge::toCvCopy(raw_image, "bgr8");
+
+        result->image_conversion_time_ms =std::chrono::duration<double, std::milli>(Clock::now() - conversion_start).count();
+
+        // 3. Run the color perception algorithm.
         perception_algorithm::Perception_Result perception_result = image_processing_algorithm.Process_Image(cv_image->image);
-        
+
+        // 4. Populate the general perception measurements.
         result->success = true;
         result->message = perception_result.message;
+
         result->processing_time_ms = perception_result.processing_time_ms;
-        result->image_height = static_cast<uint32_t>(perception_result.image_height);
+
         result->image_width = static_cast<uint32_t>(perception_result.image_width);
-        result->feature_count = static_cast<uint32_t>(perception_result.feature_count);
-        result->edge_density = perception_result.edge_density;
-        result->total_execution_time_ms = std::chrono::duration<double, std::milli>(Clock::now() - execution_start).count();
-        
-        // 5. Send successful result to the action client
+
+        result->image_height = static_cast<uint32_t>(perception_result.image_height);
+
+        // Map the existing algorithm fields to the updated action fields.
+        result->colored_pixel_count = static_cast<uint32_t>(perception_result.colored_pixel_count);
+
+        result->color_coverage = perception_result.color_coverage;
+
+        // 5. Copy individual color detections into the ROS action result.
+        result->detections.reserve(perception_result.detections.size());
+
+        for (const auto &detected_color : perception_result.detections)
+        {
+            thesis_interfaces::msg::ColorDetection detection;
+
+            detection.color = detected_color.color;
+
+            detection.x = detected_color.x;
+            detection.y = detected_color.y;
+            detection.width = detected_color.width;
+            detection.height = detected_color.height;
+
+            detection.confidence = detected_color.confidence;
+            detection.contour_area = detected_color.contour_area;
+
+            detection.center_x = detected_color.center_x;
+            detection.center_y = detected_color.center_y;
+
+            result->detections.push_back(detection);
+        }
+
+        // 6. Measure complete execution time inside the perception node.
+        result->total_execution_time_ms =std::chrono::duration<double, std::milli>(Clock::now() - execution_start).count();
+
+        // 7. Send successful result to the action client.
+        // No detections is still a valid perception execution.
         goal_handle->succeed(result);
-        
+
         RCLCPP_INFO
         (
             this->get_logger(),
             "Task %lu completed successfully. "
-            "Conversion: %.2f ms, Processing: %.2f ms, Total: %.2f ms",
+            "Detections: %zu, Conversion: %.2f ms, "
+            "Processing: %.2f ms, Total: %.2f ms",
             result->task_id,
+            result->detections.size(),
             result->image_conversion_time_ms,
             result->processing_time_ms,
             result->total_execution_time_ms
         );
     }
-    catch(const cv_bridge::Exception &exception)
+    catch (const cv_bridge::Exception &exception)
     {
         // Record conversion time even if conversion throws an exception.
         if (conversion_attempted)
         {
-            result->image_conversion_time_ms =std::chrono::duration<double, std::milli>(Clock::now() - conversion_start).count();
+            result->image_conversion_time_ms = std::chrono::duration<double, std::milli>(Clock::now() - conversion_start).count();
         }
 
         result->success = false;
         result->message = exception.what();
 
-        result->total_execution_time_ms =std::chrono::duration<double, std::milli>(Clock::now() - execution_start).count();
+        result->total_execution_time_ms = std::chrono::duration<double, std::milli>(Clock::now() - execution_start).count();
 
         goal_handle->abort(result);
 
@@ -217,20 +258,21 @@ void PerceptionEdgeNode::execute_goal(const std::shared_ptr<GoalHandleRunPercept
             exception.what()
         );
     }
-    catch(const std::exception &exception)
+    catch (const std::exception &exception)
     {
         result->success = false;
         result->message = exception.what();
 
-        result->total_execution_time_ms = std::chrono::duration<double, std::milli>(Clock::now() - execution_start).count();
+        result->total_execution_time_ms =std::chrono::duration<double, std::milli>(Clock::now() - execution_start).count();
 
         goal_handle->abort(result);
+
         RCLCPP_ERROR
         (
             this->get_logger(),
             "Perception execution failed for task %lu: %s",
             result->task_id,
             exception.what()
-        );   
+        );
     }
 }

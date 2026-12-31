@@ -1,0 +1,84 @@
+echo "ROS_DISTRO=$ROS_DISTRO"
+echo "ROS_DOMAIN_ID=$ROS_DOMAIN_ID"
+echo "RMW_IMPLEMENTATION=$RMW_IMPLEMENTATION"
+
+ros2 doctor --report
+
+
+docker run -it  --network host \  --ipc host \ --name thesis_container \ -v ~/network-thesis-sim:/workspace/network-thesis-sim \ thesis-ros2:jazzy
+docker build -t "name of the file" -f "file path"  .
+
+
+docker run -it --name "name of container" -v "path of the volume on the host:virtual host" "name of the image"
+
+git clean -df
+git reset --hard HEAD
+
+create a package :
+ros2 pkg create <package name> \
+--build-type ament_cmake \
+--dependencies \
+rclcpp \
+rclpp_action \ 
+sensor_msgs \
+std_msgs \
+<other dependency package>
+
+
+
+docker exec -it ros2_ws_container_v1 bash
+
+source install/setup.bash
+
+
+ros2 run thesis_placement
+
+ros2 run thesis_metrics thesis_metrics_node 
+
+ros2 run thesis_resource_gathering resource_gathering_node 
+
+
+ros2 run thesis_perception_local perception_local_node --ros-args -r __ns:=/local
+
+
+
+ros2 run thesis_perception_edge perception_edge_node --ros-args -r __ns:=/edge
+
+
+ros2 run thesis_sensor camera_node 
+
+
+ros2 interface show thesis_interfaces/msg/ResourceSnapshot
+
+
+
+
+cmake -S . -B build
+
+cmake --build build -j4
+
+
+fastdds discovery -i 0 -l 192.x.x.x -p <portnumber>
+
+
+export ROS_SUPER_CLIENT=TRUE
+
+
+ros2 run rqt_image_view rqt_image_view
+
+
+
+# Build
+docker compose build
+
+# Start
+docker compose up -d
+
+# Enter container
+docker compose exec thesis_rpi bash
+
+# Stop
+docker compose down
+
+# View logs
+docker compose logs -f
