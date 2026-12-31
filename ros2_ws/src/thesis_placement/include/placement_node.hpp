@@ -74,7 +74,8 @@ namespace thesis_placement
             const std::string & metric_name = "",
             double metric_value = 0.0,
             const std::string & unit = "",
-            const std::string & description = ""
+            const std::string & description = "",
+            const std::string & metric_text = ""
         );
 
         void failActiveRequest(const std::string & reason);

@@ -55,6 +55,7 @@ struct MetricsEventData
 
     // Timestamp in nanoseconds. All timestamps used for a duration must belong to a compatible clock domain.
     std::int64_t timestamp_ns{0};
+    std::string metric_text;
 };
 
 // Consolidated lifecycle data and derived durations for one request.

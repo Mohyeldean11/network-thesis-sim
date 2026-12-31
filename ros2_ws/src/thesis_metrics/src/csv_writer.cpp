@@ -13,7 +13,8 @@ namespace
 {
 constexpr char kRawHeader[] =
   "timestamp_ns,event_id,experiment_id,run_id,request_id,sequence_number,source_node,event_type,"
-  "execution_mode,image_id,metric_name,metric_value,unit,description\n";
+  "execution_mode,image_id,metric_name,metric_value,unit,description,metric_text\n";
+
 constexpr char kRequestHeader[] =
   "request_id,experiment_id,run_id,execution_mode,"
   "request_start_ns,request_finish_ns,"
@@ -62,7 +63,8 @@ bool CsvWriter::writeRawEvent(const MetricsEventData & event)
       csvEscape(event.source_node) << ',' << csvEscape(event.event_type) << ',' <<
       csvEscape(event.execution_mode) << ',' << csvEscape(event.image_id) << ',' <<
       csvEscape(event.metric_name) << ',' << event.metric_value << ',' <<
-      csvEscape(event.unit) << ',' << csvEscape(event.description) << '\n';
+      csvEscape(event.unit) << ',' << csvEscape(event.description) << ','<<;
+      csvEscape(event.metric_text) << '\n';
 
     files.raw_events.flush();
     if (!files.raw_events) {

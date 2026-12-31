@@ -39,17 +39,24 @@ private:
   void writerLoop();
 
   EnqueueResult enqueue(MetricsEventData event);
-  void processAndWriteEvent(
-    const MetricsEventData & event,
-    std::set<std::pair<std::string, std::string>> & active_requests);
+  void processAndWriteEvent(const MetricsEventData & event,std::set<std::pair<std::string, std::string>> & active_requests);
+
   static MetricsEventData convert(const thesis_interfaces::msg::MetricEvent & message);
+
   static bool isLifecycleEvent(const std::string & event_type);
+
   static bool isTerminalStatus(RequestStatus status);
+
   static std::string deduplicationKey(const MetricsEventData & event);
+
   static bool isValidExperimentId(const std::string & experiment_id);
+
   std::string output_root_;
+
   std::unique_ptr<CsvWriter> csv_writer_;
+
   rclcpp::Subscription<thesis_interfaces::msg::MetricEvent>::SharedPtr subscription_;
+
   std::atomic<std::uint64_t> invalid_events_{0};
   std::atomic<std::uint64_t> invalid_measurements_{0};
   std::atomic<std::uint64_t> duplicates_{0};
@@ -61,11 +68,15 @@ private:
   std::atomic<std::uint64_t> writer_exceptions_{0};
   std::atomic<std::uint64_t> abandoned_events_{0};
 
+  
   std::mutex queue_mutex_;
   std::condition_variable queue_condition_;
+
   std::deque<MetricsEventData> queue_;
+
   std::deque<std::string> deduplication_order_;
   std::unordered_set<std::string> recent_event_keys_;
+
   bool stopping_{false};
   std::thread writer_thread_;
   MetricsCalculator calculator_;  // accessed only by writerLoop

@@ -7,7 +7,7 @@ ResourceGatheringNode::ResourceGatheringNode(): Node("resource_gathering_node")
 
     const std::string network_target = this->declare_parameter<std::string>( "network_target", "192.168.0.3");
 
-    const int ping_count = this->declare_parameter<int>("ping_count", 3);
+    const int ping_count = this->declare_parameter<int>("ping_count", 1);
 
     ResourceGatheringConfig config;
     config.host_id = host_id;
@@ -61,7 +61,7 @@ void ResourceGatheringNode::handleRequest(const std::shared_ptr<thesis_interface
 
     // Network resources: RPi -> Edge PC
     snapshot.network_rtt_ms =  static_cast<float>(data.network_latency_ms.value_or(0.0));
-    snapshot.network_packet_loss = static_cast<float>( data.network_packet_loss_percent.value_or(100.0));
+    snapshot.network_packet_loss = static_cast<float>(data.network_packet_loss_percent.value_or(100.0));
     snapshot.network_bandwidth_mbps = 0.0F;
     snapshot.network_metrics_valid = data.network_packet_loss_percent.has_value() && data.network_available.has_value();
 

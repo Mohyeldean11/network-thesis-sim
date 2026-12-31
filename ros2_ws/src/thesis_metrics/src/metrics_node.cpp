@@ -119,6 +119,7 @@ MetricsEventData MetricsNode::convert(const thesis_interfaces::msg::MetricEvent 
   event.metric_value = message.metric_value;
   event.unit = message.unit;
   event.description = message.description;
+  event.metric_text = message.metric_text;
   event.timestamp_ns = static_cast<std::int64_t>((message.timestamp.sec) * 1000000000LL +
     static_cast<std::int64_t>(message.timestamp.nanosec));
   return event;

@@ -22,3 +22,4 @@ string unit                         #ms, bytes, %, etc.
 
 #DESCRPTIVE DATA
 string description                   #Additional context
+string metric_text                   #string to write in it the color 

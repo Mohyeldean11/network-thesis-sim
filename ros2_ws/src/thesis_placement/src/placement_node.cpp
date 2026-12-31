@@ -73,7 +73,8 @@ namespace thesis_placement
         const std::string & metric_name,
         double metric_value,
         const std::string & unit,
-        const std::string & description
+        const std::string & description,
+        const std::string & metric_text
     )
     {
         //converting all the cpp data into a ROS event from
@@ -91,7 +92,7 @@ namespace thesis_placement
         event.metric_value = metric_value;
         event.unit = unit;
         event.description = description;
-        
+        event.metric_text = metric_text;
         //publishing the shared pointer that carry the publisher of the metrics msg
         metric_publisher_->publish(event);
     }
@@ -791,6 +792,22 @@ namespace thesis_placement
         );
         // }
 
+        // . Publish individual color detection events.
+        for (const auto & detection : perception_result.detections)
+        {
+            publishMetricEvent
+            (
+                "COLOR_DETECTED",
+                request_id,
+                execution_mode,
+                image_id,
+                "detected_color",
+                0.0,
+                "label",
+                "Detected colored region in the image",
+                detection.color
+            );
+        }
         // 2. Handle the action outcome.
         switch (result.code)
         {
@@ -834,6 +851,7 @@ namespace thesis_placement
                     "",
                     "Perception action returned a successful result"
                 );
+
 
                 RCLCPP_INFO
                 (
